@@ -294,6 +294,9 @@ table.dps-table td { border:1px solid #d6dbe2; padding:3px 6px; white-space:nowr
   padding:0 4px; border-radius:3px; margin-left:4px; vertical-align:1px; }
 .dps-op-cul .dps-op-tag     { background:#1a5f9e; color:#fff; }
 .dps-op-partner .dps-op-tag { background:#1f7a3d; color:#fff; }
+/* Every vessel now shows its operator, so tag colours must work on single-operator lanes too. */
+.dps-op-tag.dps-op-tag-cul     { background:#1a5f9e; color:#fff; }
+.dps-op-tag.dps-op-tag-partner { background:#1f7a3d; color:#fff; }
 /* Past calls (ETD before today): grey the port label and the ETA / ETB / ETD dates. */
 td.pcell.pc-past, td.pcell.pc-past .pc-code, td.pcell.pc-past .pc-name { color:#9099a6 !important; }
 td.pcell.pc-past { background:#f0f1f3 !important; }
@@ -3675,7 +3678,7 @@ function renderDps(){
     const known=!!(vcode && nmap[vcode]);
     const op=dpsBlockOp(b), opKind=dpsOpKind(op), opCls=(mixed&&op)?(' dps-op-'+opKind):'';
     const vcTip=known ? (vname+' / '+vcode+(op?' · Operator '+op:'')) : ('Code '+vcode+' has no vessel name yet');
-    const opTag=(mixed&&op)?'<span class="dps-op-tag">'+dpsEsc(op)+'</span>':'';
+    const opTag=op?('<span class="dps-op-tag dps-op-tag-'+opKind+'">'+dpsEsc(op)+'</span>'):'';
     const vc='<span class="vc-name'+(known?'':' vc-noname')+'" title="'+dpsEsc(vcTip)+'">'+dpsEsc(vname||'—')+opTag+'</span>'+
              (known?'<span class="vc-code">'+dpsEsc(vcode)+'</span>':'<span class="vc-code vc-na">Name not found</span>');
     html+='<tr class="dps-block-start dps-row-port"><td class="dps-lbl">Port</td><td class="dps-vesselcol'+opCls+'">'+vc+'</td>'+portCells+'</tr>';
