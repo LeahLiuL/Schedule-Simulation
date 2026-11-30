@@ -3982,7 +3982,8 @@ function dpsSheetPart(svc, tabName, useFilters){
     });
     // Vessel cell carries name, operator tag and the 4-letter code (what ops quote).
     const knownExp=!!(typeof VESSEL_NAMES!=='undefined'&&VESSEL_NAMES[vcode]);
-    const opTxt=(mixed&&op)?(' ['+op+']'):'';
+    // Every exported vessel carries its operator, even on lanes with only one operator.
+    const opTxt=op?(' ['+op+']'):'';
     const vLabel=(vname===vcode)
       ? (vname+opTxt+'\n'+(knownExp?'':'Name not found'))
       : (vname+opTxt+'\n'+vcode);
