@@ -301,7 +301,7 @@ td.pcell.pc-past { background:#f0f1f3 !important; }
 td.pcell.pc-hl { font-weight:800; }
 td.pcell.pc-hl .pc-code { font-weight:800; }
 /* Two-line Proforma: planned ETA on the first line, delay on the second. */
-.dps-row-pf2 td.pcell, .dps-row-pf2 .dps-lbl { background:#f7f9fc; }
+.dps-row-pf2 td.pcell, .dps-row-pf2 .dps-lbl { background:#f7f9fc; text-align:center; }
 /* Service lane chips are now multi-select: the checkbox picks lanes for "Export current
    view", clicking the code switches the grid, dragging still reorders. */
 .dps-pill { display:inline-flex; align-items:center; gap:5px; }
@@ -629,6 +629,8 @@ section.view.nv-view[hidden] { display:none; }
   <div class="nv-ms" id="nvms_dps_vessel"><button class="nv-msbtn" onclick="nvToggleMs(event,'dps_vessel')">All</button><div class="nv-msdd" id="nvmsdd_dps_vessel"></div></div>
   <label>Port</label>
   <div class="nv-ms" id="nvms_dps_port" title="Keep every voyage that calls at the selected port(s) — the whole voyage stays on screen, so the grid can still be aligned"><button class="nv-msbtn" onclick="nvToggleMs(event,'dps_port')">All</button><div class="nv-msdd" id="nvmsdd_dps_port"></div></div>
+  <label title="Only the ticked lanes show the Proforma date + Delay rows, in the grid and in both Excel exports">Proforma</label>
+  <div class="nv-ms" id="nvms_dps_pf" title="Lanes that carry Proforma date and Delay. Saved in this browser."><button class="nv-msbtn" onclick="nvToggleMs(event,'dps_pf')">All</button><div class="nv-msdd" id="nvmsdd_dps_pf"></div></div>
   <label class="dps-merge" title="Unchecked (default): one row per voyage number; outbound/inbound 2639W + 2639E share a row. Checked: one row per vessel, 2640W/E continues on the same row; each cell still holds one timestamp"><input type="checkbox" id="dpsMergeChk" onchange="dpsSetMerge(this.checked)" /> Merge voyages</label>
   <span class="dps-portcolors" id="dpsPortColors" title="Pick a port, then click a fixed colour chip — the exact hex is applied instantly in the grid and Excel. Click a saved chip (×) to remove it.">
     <label>Port colors</label>
@@ -2485,6 +2487,19 @@ let dpsOperator = [DPS_DEFAULT_OPERATOR], dpsOperatorTouched = false;   // [] = 
 let dpsVessel = [];                     // [] = all vessels
 let dpsPort = [];                       // [] = all ports (5-char codes), keeps whole voyages
 let dpsQuery = '';                      // free text: vessel name / code / voyage / port / terminal
+// Lanes that carry Proforma date + Delay. null = all lanes; saved in localStorage so the grid
+// and BOTH Excel exports always agree with what the user picked in the Proforma filter box.
+const DPS_PF_LANES_KEY='dps_proforma_lanes_v1';
+const DPS_PF_DEFAULT_LANES=['ST3','ST1','HDT','CGX','NAS','NSX','NP2','AM1','SL1','HLX'];
+function dpsLoadPfLanes(){
+  let v=null;
+  try{ v=JSON.parse(localStorage.getItem(DPS_PF_LANES_KEY)||'null'); }catch(e){}
+  if(v==='*') return null;
+  if(Array.isArray(v)) return v.map(function(s){return String(s).toUpperCase();});
+  return DPS_PF_DEFAULT_LANES.slice();
+}
+let dpsPfLanes=dpsLoadPfLanes();
+function dpsHasPf(svc){ return dpsPfLanes===null || dpsPfLanes.indexOf(String(svc||'').toUpperCase())>=0; }
 // User-defined port highlight colours: 5-digit port -> CSS colour. Persisted in localStorage
 // and applied both in the grid and in the exported workbook.
 const DPS_PORT_COLORS_KEY='dps_port_colors_v1';
@@ -2723,15 +2738,23 @@ function dpsFillFilters(){
   ports.sort();
   dpsPort=dpsPort.filter(p=>ports.indexOf(p)>=0);
   const onch=()=>dpsOnFilterChange();
+  const onPf=function(){
+    dpsPfLanes=nvMsSelected('dps_pf');
+    try{ localStorage.setItem(DPS_PF_LANES_KEY,JSON.stringify(dpsPfLanes===null?'*':dpsPfLanes)); }catch(e){}
+    renderDps();
+  };
   nvMsFill('dps_operator','operators',ops.map(o=>({v:o,t:o})),dpsOperator,'All operators',onch);
   nvMsFill('dps_vessel','vessels',codes.map(c=>{
     const nm=(typeof VESSEL_NAMES!=='undefined'&&VESSEL_NAMES[c])||'';
     return {v:c,t:nm?(nm+' ('+c+')'):c};
   }),dpsVessel,'All vessels',onch);
   nvMsFill('dps_port','ports',ports.map(p=>({v:p,t:pname[p]?(p+'  '+pname[p]):p})),dpsPort,'All ports',onch);
+  const pfOpts=[]; (DATA||[]).forEach(function(r){ if(r.svc && pfOpts.indexOf(r.svc)<0) pfOpts.push(r.svc); }); pfOpts.sort();
+  nvMsFill('dps_pf','PF lanes',pfOpts.map(function(s){return {v:s,t:s};}),dpsPfLanes,'All lanes',onPf);
   dpsOperator=nvMsSelected('dps_operator')||[];
   dpsVessel=nvMsSelected('dps_vessel')||[];
   dpsPort=nvMsSelected('dps_port')||[];
+  dpsPfLanes=nvMsSelected('dps_pf');   // align with the values actually offered by the box
   dpsFillPortColors(ports, pname);
 }
 // Port highlight UI: the port dropdown follows the current lane's window ports; chips show
@@ -3639,8 +3662,9 @@ function renderDps(){
     const etaCells=colArr.map(cs=>dpsTimeTd(cs,'arrived_anchorage')).join('');
     const etbCells=colArr.map(cs=>dpsTimeTd(cs,'berth')).join('');
     const etdCells=colArr.map(cs=>dpsTimeTd(cs,'departure')).join('');
-    const pfPlanCells=colArr.map(dpsPlannedEtaTd).join('');
-    const pfDelayCells=colArr.map(dpsDelayLineTd).join('');
+    const showPf=dpsHasPf(dpsSvc);
+    const pfPlanCells=showPf?colArr.map(dpsPlannedEtaTd).join(''):'';
+    const pfDelayCells=showPf?colArr.map(dpsDelayLineTd).join(''):'';
     const rmCells=colArr.map(dpsRemarkTd).join('');
     const known=!!(vcode && nmap[vcode]);
     const op=dpsBlockOp(b), opKind=dpsOpKind(op), opCls=(mixed&&op)?(' dps-op-'+opKind):'';
@@ -3654,8 +3678,10 @@ function renderDps(){
     html+='<tr class="dps-row-eta"><td class="dps-lbl">ETA</td><td class="dps-vesselcol"></td>'+etaCells+'</tr>';
     html+='<tr class="dps-row-etb"><td class="dps-lbl">ETB</td><td class="dps-vesselcol"></td>'+etbCells+'</tr>';
     html+='<tr class="dps-row-etd"><td class="dps-lbl">ETD</td><td class="dps-vesselcol"></td>'+etdCells+'</tr>';
-    html+='<tr class="dps-row-pf"><td class="dps-lbl" title="Planned ETA from the source schedule">Proforma</td><td class="dps-vesselcol"></td>'+pfPlanCells+'</tr>';
-    html+='<tr class="dps-row-pf2"><td class="dps-lbl" title="delay = estimated ETA − planned ETA">Delay</td><td class="dps-vesselcol"></td>'+pfDelayCells+'</tr>';
+    if(showPf){
+      html+='<tr class="dps-row-pf"><td class="dps-lbl" title="Planned ETA from the source schedule">Proforma</td><td class="dps-vesselcol"></td>'+pfPlanCells+'</tr>';
+      html+='<tr class="dps-row-pf2"><td class="dps-lbl" title="delay = estimated ETA − planned ETA">Delay</td><td class="dps-vesselcol"></td>'+pfDelayCells+'</tr>';
+    }
     html+='<tr class="dps-row-rm"><td class="dps-lbl">Remark</td><td class="dps-vesselcol"></td>'+rmCells+'</tr>';
   });
   html+='</tbody></table>';
@@ -3965,8 +3991,10 @@ function dpsSheetPart(svc, tabName, useFilters){
     put('ETA', '', one(function(c){ return dpsFmtDT(c.arrived_anchorage); }), 6, false, undefined, timeStyles);
     put('ETB', '', one(function(c){ return dpsFmtDT(c.berth); }), 6, false, undefined, timeStyles);
     put('ETD', '', one(function(c){ return dpsFmtDT(c.departure); }), 6, false, undefined, timeStyles);
-    put('Proforma', '', planCells, 10);
-    put('Delay', '', delayCells, 9);
+    if(dpsHasPf(svc)){
+      put('Proforma', '', planCells, 10);
+      put('Delay', '', delayCells, 9);
+    }
     put('Remark', '', remarkCells, 9);
   });
   if(!sel.length){
