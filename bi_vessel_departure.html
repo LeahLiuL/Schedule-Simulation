@@ -3556,6 +3556,11 @@ function dpsDelayHours(c){
   if(isNaN(te)||isNaN(tp)) return null;
   return Math.round((te-tp)/3600000);
 }
+// Never print a negative delay: an early arrival reads "ahead Nh" in both the grid and Excel.
+function dpsDelayText(h){
+  if(h===null || h===undefined) return '';
+  return h<0 ? ('ahead '+Math.abs(h)+'h') : ('delay '+h+'h');
+}
 // Proforma is now a two-line block: line 1 = planned ETA from the source feed, line 2 =
 // "delay Nh" (estimated ETA - planned ETA). Every lane uses the same layout.
 function dpsPlannedEtaTd(calls){
@@ -3568,7 +3573,7 @@ function dpsDelayLineTd(calls){
   const parts=[], hs=[];
   (calls||[]).forEach(function(c){
     const h=dpsDelayHours(c); if(h===null) return;
-    hs.push(h); parts.push('delay '+h+'h');
+    hs.push(h); parts.push(dpsDelayText(h));
   });
   if(!parts.length) return '<td class="pcell pc-blank"></td>';
   const h0=hs[0], cls=h0>0?'dps-delay-late':(h0<0?'dps-delay-early':'dps-delay-zero');
@@ -3968,7 +3973,7 @@ function dpsSheetPart(svc, tabName, useFilters){
     });
     const delayCells=cols.map(function(cs){
       const parts=[];
-      (cs||[]).forEach(function(c){ const h=dpsDelayHours(c); if(h!==null) parts.push('delay '+h+'h'); });
+      (cs||[]).forEach(function(c){ const h=dpsDelayHours(c); if(h!==null) parts.push(dpsDelayText(h)); });
       return parts.join('  ');
     });
     const remarkCells=cols.map(function(cs){
