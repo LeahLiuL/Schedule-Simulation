@@ -257,6 +257,10 @@ section.view:not(:first-child) { border-top: 1px solid #e3e7ec; margin-top: 12px
 .dps-pc-chip i { width:8px; height:8px; border-radius:50%; display:inline-block; }
 .dps-pc-chip b { font-weight:700; color:#3c4043; }
 .dps-pc-chip span { color:#9aa0a6; font-size:11px; line-height:1; }
+.dps-pc-palette { display:inline-flex; align-items:center; gap:3px; }
+.dps-pc-swatch { width:16px; height:16px; padding:0; border:1px solid rgba(0,0,0,.2); border-radius:3px; cursor:pointer; }
+.dps-pc-swatch:hover { transform:scale(1.14); }
+.dps-pc-swatch.on { outline:2px solid #16335a; outline-offset:1px; }
 .dps-meta { font-size:11px; color:#5f6368; margin-left:4px; }
 .dps-note { display:none; font-size:11px; font-weight:600; color:#a33; background:#fdecea; border:1px solid #f6c7c2; border-radius:6px; padding:3px 9px; white-space:nowrap; }
 .dps-merge { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:400; color:#3c4043; cursor:pointer; padding:2px 4px; }
@@ -626,11 +630,10 @@ section.view.nv-view[hidden] { display:none; }
   <label>Port</label>
   <div class="nv-ms" id="nvms_dps_port" title="Keep every voyage that calls at the selected port(s) — the whole voyage stays on screen, so the grid can still be aligned"><button class="nv-msbtn" onclick="nvToggleMs(event,'dps_port')">All</button><div class="nv-msdd" id="nvmsdd_dps_port"></div></div>
   <label class="dps-merge" title="Unchecked (default): one row per voyage number; outbound/inbound 2639W + 2639E share a row. Checked: one row per vessel, 2640W/E continues on the same row; each cell still holds one timestamp"><input type="checkbox" id="dpsMergeChk" onchange="dpsSetMerge(this.checked)" /> Merge voyages</label>
-  <span class="dps-portcolors" id="dpsPortColors" title="Highlight selected ports in the grid and in the exported Excel. Colours are saved in this browser.">
+  <span class="dps-portcolors" id="dpsPortColors" title="Pick a port, then click a fixed colour chip — the exact hex is applied instantly in the grid and Excel. Click a saved chip (×) to remove it.">
     <label>Port colors</label>
-    <select id="dpsPcPort" style="max-width:104px" title="Port (5-digit code) — the list follows the current lane"><option value="">Port…</option></select>
-    <input type="color" id="dpsPcColor" value="#ffd54f" title="Highlight colour" style="width:26px;height:24px;padding:0;border:1px solid #d0d7de;border-radius:4px;cursor:pointer;" />
-    <button type="button" class="btn btn-secondary" onclick="dpsAddPortColor()" title="Apply this colour to the selected port">Set</button>
+    <select id="dpsPcPort" style="max-width:104px" onchange="dpsRefreshPortColorPalette()" title="Port (5-digit code) — the list follows the current lane"><option value="">Port…</option></select>
+    <span id="dpsPcPalette" class="dps-pc-palette" title="Fixed colours — every click applies the same exact colour"></span>
     <span id="dpsPcList" class="dps-pc-list"></span>
   </span>
   <label>Align</label>
@@ -2485,6 +2488,20 @@ let dpsQuery = '';                      // free text: vessel name / code / voyag
 // User-defined port highlight colours: 5-digit port -> CSS colour. Persisted in localStorage
 // and applied both in the grid and in the exported workbook.
 const DPS_PORT_COLORS_KEY='dps_port_colors_v1';
+// Fixed palette: clicking a swatch always stores the exact same hex — no system colour
+// picker, so the same port always looks identical in the grid and in Excel.
+const DPS_PC_PALETTE=[
+  {n:'amber',    h:'#FFD54F'},
+  {n:'magenta',  h:'#FF47E7'},
+  {n:'coral',    h:'#FF8A80'},
+  {n:'orange',   h:'#FFB74D'},
+  {n:'green',    h:'#A5D6A7'},
+  {n:'cyan',     h:'#80DEEA'},
+  {n:'blue',     h:'#90CAF9'},
+  {n:'purple',   h:'#CE93D8'},
+  {n:'pink',     h:'#F48FB1'},
+  {n:'grey',     h:'#E0E0E0'}
+];
 let dpsPortColors=null;
 function dpsLoadPortColors(){
   if(dpsPortColors!==null) return dpsPortColors;
@@ -2728,6 +2745,7 @@ function dpsFillPortColors(ports, pname){
   }).join('');
   if(keep && (ports||[]).indexOf(keep)>=0) sel.value=keep;
   dpsRefreshPortColorChips();
+  dpsRefreshPortColorPalette();
 }
 function dpsRefreshPortColorChips(){
   const list=document.getElementById('dpsPcList'); if(!list) return;
@@ -2737,12 +2755,22 @@ function dpsRefreshPortColorChips(){
       +'<i style="background:'+dpsEsc(m[p])+'"></i><b>'+dpsEsc(p)+'</b><span>×</span></span>';
   }).join('');
 }
-function dpsAddPortColor(){
-  const sel=document.getElementById('dpsPcPort'), cp=document.getElementById('dpsPcColor');
-  if(!sel||!cp||!sel.value){ alert('Pick a port first.'); return; }
-  const p=sel.value.toUpperCase();
-  dpsLoadPortColors()[p]=cp.value; dpsSavePortColors();
-  renderDps();
+// Palette buttons: fixed hex values, applied to the selected port on a single click.
+function dpsRefreshPortColorPalette(){
+  const box=document.getElementById('dpsPcPalette'); if(!box) return;
+  const sel=document.getElementById('dpsPcPort');
+  const port=sel&&sel.value?sel.value.toUpperCase():'';
+  const current=dpsPortColor(port).toUpperCase();
+  box.innerHTML=DPS_PC_PALETTE.map(function(x){
+    const on=(current===x.h.toUpperCase())?' on':'';
+    return '<button type="button" class="dps-pc-swatch'+on+'" style="background:'+x.h+'" title="'+dpsEsc(x.n+' · '+x.h)+'" onclick="dpsSetPortColor(\''+x.h+'\')"></button>';
+  }).join('');
+}
+function dpsSetPortColor(hex){
+  const sel=document.getElementById('dpsPcPort');
+  if(!sel||!sel.value){ alert('Pick a port first.'); return; }
+  dpsLoadPortColors()[sel.value.toUpperCase()]=hex; dpsSavePortColors();
+  renderDps();   // refreshes the grid, saved chips and the current-palette marker
 }
 function dpsRemovePortColor(p){
   delete dpsLoadPortColors()[String(p||'').toUpperCase()]; dpsSavePortColors();
@@ -3558,6 +3586,7 @@ function renderDps(){
   dpsBuildPills();
   dpsFillAlignOptions();
   dpsRefreshPortColorChips();
+  dpsRefreshPortColorPalette();
   const meta=document.getElementById('dpsMeta');
   if(!DATA||!DATA.length){
     wrap.innerHTML='<div class="dps-empty">No schedule data loaded — the data file could not be fetched.<br><br><button onclick="loadCSVWithRetry(0)" style="padding:6px 14px;background:#1a73e8;color:#fff;border:none;border-radius:4px;cursor:pointer;">Retry loading data</button></div>';
