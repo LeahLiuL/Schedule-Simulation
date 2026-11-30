@@ -300,8 +300,10 @@ td.pcell.pc-past { background:#f0f1f3 !important; }
 /* User-defined port highlight colours (set in the Port colors toolbar). */
 td.pcell.pc-hl { font-weight:800; }
 td.pcell.pc-hl .pc-code { font-weight:800; }
-/* Two-line Proforma: planned ETA on the first line, delay on the second. */
-.dps-row-pf2 td.pcell, .dps-row-pf2 .dps-lbl { background:#f7f9fc; text-align:center; }
+/* Two-line Proforma: planned ETA on the first line, delay on the second.
+   Only the delay values are centred; the left row label matches the Proforma label. */
+.dps-row-pf2 td.pcell { background:#f7f9fc; text-align:center; }
+.dps-row-pf2 .dps-lbl { background:#eef1f6; color:#5f6368; }
 /* Service lane chips are now multi-select: the checkbox picks lanes for "Export current
    view", clicking the code switches the grid, dragging still reorders. */
 .dps-pill { display:inline-flex; align-items:center; gap:5px; }
@@ -324,8 +326,7 @@ td.pcell.pc-hl .pc-code { font-weight:800; }
 .dps-grp-count { font-size:9.5px; color:#98a2b3; font-variant-numeric:tabular-nums; min-width:36px; text-align:center; }
 .dps-grp-row.all-on .dps-grp-count { color:#2E75B6; font-weight:700; }
 .dps-grp-row.all-off .dps-grp-tag { opacity:.5; }
-/* ETA Delay (Estimated ETA - Planned ETA) is shown in the Proforma row for ST3 / HDT / ST1,
-   not in a separate row. */
+/* ETA Delay (Estimated ETA - Planned ETA) is shown on its own row beneath Proforma. */
 .dps-row-pf2 td.pcell.dps-pf-delay { font-size:10.5px; font-weight:700; }
 .dps-row-pf2 td.pcell.dps-delay-late  { color:#c5221f !important; }
 .dps-row-pf2 td.pcell.dps-delay-early { color:#137333 !important; }
