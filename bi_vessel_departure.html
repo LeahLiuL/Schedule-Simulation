@@ -277,6 +277,7 @@ table.dps-table td { border:1px solid #d6dbe2; padding:3px 6px; white-space:nowr
 .dps-row-voy .dps-lbl { background:#e6eefc; color:#0d47a1; }
 .dps-row-eta td.pcell, .dps-row-etb td.pcell, .dps-row-etd td.pcell { text-align:center; color:#2b2b2b; font-size:11px; padding:2px 4px; }
 .dps-row-pf td.pcell, .dps-row-rm td.pcell { text-align:center; font-size:11px; padding:2px 4px; }
+.dps-row-pf td.pcell { color:#2f5f8f; }   /* planned ETA: blue-grey, distinct from estimated times */
 .dps-row-pf td.pcell.pc-blank { background:#f5f7fb; }
 .dps-row-rm td.pcell.pc-blank { background:#fbfbfc; }
 .dps-row-pf .dps-lbl { background:#eef1f6; color:#5f6368; }
@@ -289,7 +290,7 @@ table.dps-table td { border:1px solid #d6dbe2; padding:3px 6px; white-space:nowr
   padding:0 4px; border-radius:3px; margin-left:4px; vertical-align:1px; }
 .dps-op-cul .dps-op-tag     { background:#1a5f9e; color:#fff; }
 .dps-op-partner .dps-op-tag { background:#1f7a3d; color:#fff; }
-/* Past ports: a call whose ETD is before today is greyed out. */
+/* Past calls (ETD before today): grey the port label and the ETA / ETB / ETD dates. */
 td.pcell.pc-past, td.pcell.pc-past .pc-code, td.pcell.pc-past .pc-name { color:#9099a6 !important; }
 td.pcell.pc-past { background:#f0f1f3 !important; }
 /* User-defined port highlight colours (set in the Port colors toolbar). */
@@ -3474,7 +3475,8 @@ function dpsTimeTd(calls, field){
   const v=(calls||[]).map(c=>(c?c[field]:'')).filter(x=>x!==null && x!==undefined && x!=='');
   if(!v.length) return '<td class="pcell pc-blank"></td>';
   const txt=v.map(dpsFmtDT).join('  ');
-  return '<td class="pcell"'+(v.length>1?(' title="'+dpsEsc(txt)+'"'):'')+'>'+dpsEsc(txt)+'</td>';
+  const cls='pcell'+(dpsCellPast(calls)?' pc-past':'');
+  return '<td class="'+cls+'"'+(v.length>1?(' title="'+dpsEsc(txt)+'"'):'')+'>'+dpsEsc(txt)+'</td>';
 }
 // Voyage row (sits directly above ETA): which voyage this call belongs to, so a merged
 // vessel row stays traceable without cramming the voyage into the time cell.
@@ -3718,7 +3720,8 @@ const XLSX_FONTS=[
   '<font><b/><sz val="10"/><color rgb="FF1A237E"/><name val="Calibri"/></font>',  // 2 port
   '<font><sz val="10"/><color rgb="FF0D47A1"/><name val="Calibri"/></font>',      // 3 voyage
   '<font><b/><sz val="10"/><color rgb="FF5A4A00"/><name val="Calibri"/></font>',  // 4 vessel
-  '<font><sz val="10"/><color rgb="FF3B3F8F"/><name val="Calibri"/></font>'       // 5 baseline
+  '<font><sz val="10"/><color rgb="FF3B3F8F"/><name val="Calibri"/></font>',      // 5 baseline
+  '<font><sz val="10"/><color rgb="FF2F5F8F"/><name val="Calibri"/></font>'       // 6 proforma date
 ];
 const XLSX_FILLS=[
   '<fill><patternFill patternType="none"/></fill>',
@@ -3748,7 +3751,8 @@ const XLSX_XF=[
   {f:0,fl:7,al:'center'},             // 6 plain centre
   {f:0,fl:7,al:'right',num:164},      // 7 ops duration
   {f:0,fl:8,al:'center'},             // 8 vessel plain (#FBFBF4)
-  {f:0,fl:9,al:'center'}              // 9 planned row (#F5F7FB)
+  {f:0,fl:9,al:'center'},             // 9 planned row (#F5F7FB)
+  {f:6,fl:9,al:'center'}              // 10 proforma date (blue-grey on #F5F7FB)
 ];
 // Dynamic style book: base styles plus extra fills for CUL / partner vessel tints,
 // user-defined port highlights and past-port grey (ETD before today). Rebuilt once per export so the sheet XML
@@ -3925,10 +3929,14 @@ function dpsSheetPart(svc, tabName, useFilters){
     put('Port', vLabel, portCells, 3, true, vStyle, portStyles);
     // The block's voyage label sits in the Voyage row, not under the vessel name.
     put('Voyage', voyLabel, one(function(c){ return dpsVoyLabel(c.vessel_voyage); }), 4);
-    put('ETA', '', one(function(c){ return dpsFmtDT(c.arrived_anchorage); }), 6);
-    put('ETB', '', one(function(c){ return dpsFmtDT(c.berth); }), 6);
-    put('ETD', '', one(function(c){ return dpsFmtDT(c.departure); }), 6);
-    put('Proforma', '', planCells, 9);
+    // Past calls grey the ETA / ETB / ETD dates too, using the same rule as the port label.
+    const timeStyles=cols.map(function(cs){
+      return (!cs.length || !dpsCellPast(cs)) ? null : book.past.base;
+    });
+    put('ETA', '', one(function(c){ return dpsFmtDT(c.arrived_anchorage); }), 6, false, undefined, timeStyles);
+    put('ETB', '', one(function(c){ return dpsFmtDT(c.berth); }), 6, false, undefined, timeStyles);
+    put('ETD', '', one(function(c){ return dpsFmtDT(c.departure); }), 6, false, undefined, timeStyles);
+    put('Proforma', '', planCells, 10);
     put('Delay', '', delayCells, 9);
     put('Remark', '', remarkCells, 9);
   });
