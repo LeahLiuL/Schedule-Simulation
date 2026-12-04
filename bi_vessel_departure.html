@@ -433,6 +433,7 @@ section.view.nv-view[hidden] { display:none; }
 
 /* ===================== KPI cards ===================== */
 .nv-kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+#ce_kpis { grid-template-columns:repeat(6,minmax(0,1fr)); }
 .nv-kpi { background:#fff; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.08);
           padding:12px 14px; border-top:3px solid #2E75B6; min-width:0; }
 .nv-kpi.amber { border-top-color:#F6A623; }
@@ -484,6 +485,7 @@ section.view.nv-view[hidden] { display:none; }
 .nv-trend-row .b { flex:1; height:14px; background:#eef3f8; border-radius:3px; position:relative; overflow:hidden; }
 .nv-trend-row .b > i { display:block; height:100%; background:linear-gradient(90deg,#2E75B6,#6ba3d6); border-radius:3px; }
 .nv-trend-row .v { width:112px; text-align:right; color:#334155; font-variant-numeric:tabular-nums; }
+@media(max-width:1250px){ #ce_kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:1180px){
   .nv-grid2 { grid-template-columns:1fr; }
   .nv-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -853,6 +855,43 @@ section.view.nv-view[hidden] { display:none; }
   <div class="nv-panel">
     <div class="nv-panel-h"><span>&#128203; Call Detail</span><small id="nvc_detail_note"></small></div>
     <div class="nv-scroll short"><table class="nv-table" id="nvc_detail"></table></div>
+  </div>
+
+  <!-- China export voyage statistics: same rule as the monthly stats script,
+       computed in-browser from the raw feed so the current CSV is always used. -->
+  <div class="nv-panel ce-panel" id="cePanel">
+    <div class="nv-panel-h"><span>&#127468;&#127463; 中国出口航次统计 / China Export Voyages</span><small>按实际离港月份 · 可导出 Excel</small></div>
+    <div class="nv-ctl">
+      <label>Month</label><input type="month" id="ce_month" onchange="ceRender(true)" />
+      <label>Scope</label>
+      <select id="ce_scope" onchange="ceRender(true)">
+        <option value="exclude">剔除 Type O（默认）</option>
+        <option value="include">含 Type O</option>
+      </select>
+      <button class="nv-preset" onclick="ceRender(true)" title="Recalculate from the loaded feed">Refresh</button>
+      <button class="btn btn-success" onclick="ceExportExcel()">Export Excel</button>
+      <span class="nv-chip" id="ce_chip">—</span>
+    </div>
+    <div class="nv-noteline"><div class="nv-note" id="ce_note"></div></div>
+    <div class="nv-kpis" id="ce_kpis"></div>
+    <div class="nv-grid2">
+      <div class="nv-panel">
+        <div class="nv-panel-h"><span>&#128202; 按航线汇总 / By Lane</span><small>Click a header to sort</small></div>
+        <div class="nv-scroll short"><table class="nv-table" id="ce_lanes"></table></div>
+      </div>
+      <div class="nv-panel">
+        <div class="nv-panel-h"><span>&#128205; 起运港 / Origin Ports</span><small>Last CN port before export</small></div>
+        <div class="nv-scroll short"><table class="nv-table" id="ce_ports"></table></div>
+      </div>
+    </div>
+    <div class="nv-panel">
+      <div class="nv-panel-h"><span>&#127757; 下一港区域 / Destination Region</span><small>港台单独列出，纯国际 = 合计 − 至台/港</small></div>
+      <div class="nv-scroll short"><table class="nv-table" id="ce_regions"></table></div>
+    </div>
+    <div class="nv-panel">
+      <div class="nv-panel-h"><span>&#128203; 出口航次明细 / Voyage Detail</span><small id="ce_detail_note"></small></div>
+      <div class="nv-scroll short"><table class="nv-table" id="ce_detail"></table></div>
+    </div>
   </div>
 </section>
 
@@ -1516,7 +1555,7 @@ function nvRenderActive(){
   try{
     if(NV.active==='nv-full') nvRenderFull();
     else if(NV.active==='nv-wait') nvRenderWait();
-    else if(NV.active==='nv-calls') nvRenderCalls();
+    else if(NV.active==='nv-calls'){ nvRenderCalls(); ceRender(); }
     else if(NV.active==='nv-prod') nvRenderProd();
   }catch(e){ console.error('[nv] render failed',e); }
 }
@@ -1926,6 +1965,350 @@ function nvExportCalls(){
   ],'Vessel_Calls');
 }
 
+/* ======================= 3b. China export voyages =======================
+   Ported from china-export-stats/scripts/build_month.py so the web page and
+   the monthly Excel/HTML deliverables use exactly the same definition.  It
+   reads RAW_CSV_TEXT (the untouched feed), not the page's de-duplicated DATA. */
+const CE_REGION = {
+  HK:['中国香港','港澳'], TW:['中国台湾','台湾'],
+  JP:['日本','东北亚'], KR:['韩国','东北亚'], RU:['俄罗斯','东北亚'],
+  VN:['越南','东南亚'], TH:['泰国','东南亚'], MY:['马来西亚','东南亚'],
+  SG:['新加坡','东南亚'], ID:['印尼','东南亚'], PH:['菲律宾','东南亚'],
+  KH:['柬埔寨','东南亚'], MM:['缅甸','东南亚'], BN:['文莱','东南亚'],
+  IN:['印度','南亚'], PK:['巴基斯坦','南亚'], BD:['孟加拉','南亚'], LK:['斯里兰卡','南亚'],
+  AE:['阿联酋','中东红海'], SA:['沙特','中东红海'], QA:['卡塔尔','中东红海'],
+  OM:['阿曼','中东红海'], KW:['科威特','中东红海'], BH:['巴林','中东红海'],
+  IQ:['伊拉克','中东红海'], IR:['伊朗','中东红海'], EG:['埃及','中东红海'],
+  JO:['约旦','中东红海'], YE:['也门','中东红海'],
+  US:['美国','美洲'], CA:['加拿大','美洲'], MX:['墨西哥','美洲'],
+  BR:['巴西','美洲'], CL:['智利','美洲'], PE:['秘鲁','美洲'], PA:['巴拿马','美洲'],
+  GB:['英国','欧洲'], NL:['荷兰','欧洲'], DE:['德国','欧洲'], BE:['比利时','欧洲'],
+  FR:['法国','欧洲'], ES:['西班牙','欧洲'], IT:['意大利','欧洲'], GR:['希腊','欧洲'],
+  AU:['澳大利亚','大洋洲'], NZ:['新西兰','大洋洲'],
+  ZA:['南非','非洲'], KE:['肯尼亚','非洲'], TZ:['坦桑尼亚','非洲'],
+  DJ:['吉布提','非洲'], SD:['苏丹','非洲']
+};
+const CE_NAME_CN = {
+  AM1:'亚洲-地中海 I 线', BDX:'华南-海防线', CCT:'华中-泰国线', CGX:'中国-海湾快线',
+  CH1:'中国-海防 I 线', CN1:'中国-印尼 1 线', CP8:'中国-菲律宾 8 线', CST:'华南-泰国线',
+  HDT:'华东-台湾线', IQH:'仁川-青岛-海防线', KCI:'韩中印线', KHX:'韩国-海防快线',
+  LHT:'远东/东南亚-印巴/中东线', MFX:'远东-蒙巴萨快线', NP2:'中国-菲律宾快线',
+  NSX:'新 SCT 快线', PRD:'珠三角内支线', RES:'红海线', REX:'红海快线',
+  SGX:'新加坡加挂线', SHT:'远东/东南亚-中国线', ST1:'华南-台湾 1 线',
+  ST3:'华南-台湾 3 线', SVP:'华南-菲律宾线', TH3:'台湾-香港 3 线',
+  TWT:'中国/远东-台湾线', JCT:'日本-中国-泰国线'
+};
+const CE_ORDER = ['SCT3','ST3','NSCT1','ST1','HDT','NSX','CST','CCT','NP2','REX','RTS','SGX',
+  'RES','CGX','HLX','CGS','AM1','IMR','NAF','MES','JPS'];
+const CE_ALIAS = {SCT3:'ST3', NSCT1:'ST1', AEM:'AM1'};
+const CE_ORDER_IDX = {};
+CE_ORDER.forEach(function(c,i){ CE_ORDER_IDX[CE_ALIAS[c]||c]=i; });
+const CE_OLD = new Date(1900,0,1).getTime();
+let CE_CACHE = {key:'', data:null};
+function ceParseCsvLine(line){
+  const out=[]; let cur='', quoted=false;
+  for(let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(quoted){
+      if(ch==='"'){
+        if(line[i+1]==='"'){ cur+='"'; i++; } else quoted=false;
+      } else cur+=ch;
+    }else if(ch==='"' && cur===''){ quoted=true; }
+    else if(ch===','){ out.push(cur); cur=''; }
+    else cur+=ch;
+  }
+  out.push(cur); return out;
+}
+function ceParseTs(s){
+  s=String(s==null?'':s).trim(); if(!s) return null;
+  const m=/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/.exec(s);
+  if(!m) return null;
+  const d=new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  return isNaN(d.getTime())?null:d.getTime();
+}
+function cePad(n){ return String(n).length<2?('0'+n):String(n); }
+function ceYm(ts){ const d=new Date(ts); return d.getFullYear()+'-'+cePad(d.getMonth()+1); }
+function ceFmtMin(ts){ const d=new Date(ts); return d.getFullYear()+'-'+cePad(d.getMonth()+1)+'-'+cePad(d.getDate())+' '+cePad(d.getHours())+':'+cePad(d.getMinutes()); }
+function ceLaneName(svc){ return CE_NAME_CN[svc] || ((LANES[svc]&&LANES[svc].name)||''); }
+function ceLaneType(svc){ return (LANES[svc]&&LANES[svc].type) || dpsLaneType(svc); }
+function ceSourceDate(){
+  if(DATA_UPDATED && !isNaN(DATA_UPDATED.getTime())) return DATA_UPDATED.toISOString().slice(0,10);
+  return new Date().toISOString().slice(0,10);
+}
+function ceLoadRows(){
+  if(!RAW_CSV_TEXT) return [];
+  const lines=RAW_CSV_TEXT.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
+  if(lines.length<2) return [];
+  const head=ceParseCsvLine(lines[0]).map(h=>h.trim());
+  const seen={}, rows=[];
+  for(let i=1;i<lines.length;i++){
+    const cells=ceParseCsvLine(lines[i]);
+    if(cells.length<head.length) continue;
+    const r={}; head.forEach((h,j)=>{ r[h]=cells[j]===undefined?'':cells[j]; });
+    const vv=String(r.vessel_voyage||'').trim().toUpperCase();
+    const terminal=String(r.terminal||'').trim().toUpperCase();
+    const dep=String(r.departure||'').trim();
+    const arr=String(r.arrived_anchorage||'').trim();
+    const k=vv+'\u0001'+terminal+'\u0001'+dep+'\u0001'+arr;
+    if(seen[k]) continue; seen[k]=1;
+    const svc=String(r.svc||'').trim().toUpperCase();
+    rows.push({
+      raw:r, dep:ceParseTs(dep)||ceParseTs(r.berth)||ceParseTs(arr),
+      vv:vv, code:vv.slice(0,4), port:terminal.slice(0,5), svc:svc,
+      operator:String(r.operator||'').trim().toUpperCase(), type:ceLaneType(svc),
+      tbn:vv.slice(0,3)==='TBN', vesselName:String(r.vessel_name||'').trim()
+    });
+  }
+  return rows;
+}
+function ceFindExits(rs){
+  const byvv={}, bycode={};
+  rs.forEach(r=>{ (byvv[r.vv]||(byvv[r.vv]=[])).push(r); });
+  rs.forEach(r=>{ if(r.code && !r.tbn) (bycode[r.code]||(bycode[r.code]=[])).push(r); });
+  const cmp=(a,b)=>(a.dep||CE_OLD)-(b.dep||CE_OLD)||a.port.localeCompare(b.port);
+  Object.keys(byvv).forEach(vv=>byvv[vv].sort(cmp));
+  Object.keys(bycode).forEach(c=>bycode[c].sort(cmp));
+  const vesselNext=function(a){
+    const cs=bycode[a.code]||[]; const idx=cs.indexOf(a); if(idx<0) return null;
+    for(let j=idx+1;j<cs.length;j++){
+      const b=cs[j]; if(b.port===a.port || !b.dep) continue;
+      const gap=Math.floor((b.dep-a.dep)/86400000);
+      return gap<=45?b:null;
+    }
+    return null;
+  };
+  const raw=[];
+  Object.keys(byvv).forEach(vv=>{
+    const cs=byvv[vv];
+    for(let i=0;i<cs.length;i++){
+      const a=cs[i];
+      if(a.port.slice(0,2)!=='CN' || !a.dep) continue;
+      if(i+1<cs.length){
+        const b=cs[i+1], p=b.port.slice(0,2);
+        if(p && p!=='CN') raw.push([a,b,'同航次']);
+        continue;
+      }
+      const b=vesselNext(a);
+      if(b && b.port.slice(0,2) && b.port.slice(0,2)!=='CN') raw.push([a,b,'同船下一港']);
+    }
+  });
+  raw.sort((x,y)=>x[0].dep-y[0].dep);
+  const dedup={}, keep=[]; let dup=0;
+  raw.forEach(function(x){
+    const k=x[0].code+'\u0001'+x[0].port+'\u0001'+ceFmtMin(x[0].dep);
+    if(dedup[k]){ dup++; return; }
+    dedup[k]=1; keep.push(x);
+  });
+  return {exits:keep, dup:dup};
+}
+function ceBuild(month, includeO){
+  const rows=ceLoadRows();
+  const all=ceFindExits(rows);
+  const monthAll=all.exits.filter(x=>ceYm(x[0].dep)===month);
+  let work=rows, res=all, oRows=0;
+  if(!includeO){
+    work=rows.filter(r=>r.type!=='O');
+    oRows=rows.length-work.length;
+    res=ceFindExits(work);
+  }
+  const monthExits=res.exits.filter(x=>ceYm(x[0].dep)===month);
+  const real=monthExits.filter(x=>!x[0].tbn);
+  const tbn=monthExits.filter(x=>x[0].tbn);
+  const detail=real.map(function(x){
+    const c=x[0], n=x[1], src=x[2];
+    const rg=CE_REGION[n.port.slice(0,2)]||[n.port.slice(0,2),'其他'];
+    return {
+      vessel:c.vesselName||VESSEL_NAMES[c.code]||c.code, code:c.code, voyage:c.vv,
+      voyage_no:c.vv.slice(4), svc:c.svc, lane:ceLaneName(c.svc), lane_type:c.type,
+      operator:c.operator||'—', kind:c.operator==='CUL'?'CUL':'Partner',
+      from_port:c.port, to_port:n.port, to_country:rg[0], to_region:rg[1],
+      dep:ceFmtMin(c.dep), src:src
+    };
+  });
+  detail.sort((a,b)=>(a.kind==='CUL'?0:1)-(b.kind==='CUL'?0:1)||a.dep.localeCompare(b.dep));
+  const summ={};
+  detail.forEach(d=>{
+    const s=summ[d.svc]||(summ[d.svc]={cul_v:{},cul_n:0,p_v:{},p_n:0});
+    if(d.kind==='CUL'){ s.cul_v[d.code]=1; s.cul_n++; }
+    else { s.p_v[d.code]=1; s.p_n++; }
+  });
+  const laneRows=Object.keys(summ).map(function(svc){
+    const s=summ[svc], cv=Object.keys(s.cul_v), pv=Object.keys(s.p_v), allv={};
+    cv.forEach(c=>allv[c]=1); pv.forEach(c=>allv[c]=1);
+    const pure=detail.filter(d=>d.svc===svc && d.to_region!=='台湾' && d.to_region!=='港澳').length;
+    const tot=s.cul_n+s.p_n;
+    return {svc:svc,lane:ceLaneName(svc),type:ceLaneType(svc),cul_v:cv.length,cul_n:s.cul_n,
+      p_v:pv.length,p_n:s.p_n,tot_v:Object.keys(allv).length,tot_n:tot,pure:pure, tw_hk:tot-pure};
+  });
+  laneRows.sort((a,b)=>(CE_ORDER_IDX[a.svc]===undefined?99:CE_ORDER_IDX[a.svc])
+    -(CE_ORDER_IDX[b.svc]===undefined?99:CE_ORDER_IDX[b.svc]) || b.tot_n-a.tot_n);
+  const culSet={}, pSet={};
+  detail.forEach(d=>{ if(d.kind==='CUL') culSet[d.code]=1; else pSet[d.code]=1; });
+  const oLanes={};
+  monthAll.forEach(x=>{ if(x[0].type==='O') oLanes[x[0].svc]=(oLanes[x[0].svc]||0)+1; });
+  const oList=Object.keys(oLanes).sort((a,b)=>oLanes[b]-oLanes[a]).map(s=>({svc:s,n:oLanes[s],name:ceLaneName(s)}));
+  const pureAll=detail.filter(d=>d.to_region!=='台湾' && d.to_region!=='港澳').length;
+  const summary={
+    month:month, source_updated:ceSourceDate(), records:detail.length,
+    vessels:Object.keys(culSet).concat(Object.keys(pSet)).filter((v,i,a)=>a.indexOf(v)===i).length,
+    cul_records:detail.filter(d=>d.kind==='CUL').length, cul_vessels:Object.keys(culSet).length,
+    p_records:detail.filter(d=>d.kind==='Partner').length, p_vessels:Object.keys(pSet).length,
+    ex_tw_hk:pureAll, tbn_records:tbn.length, lane_count:laneRows.length,
+    from_ports:Object.keys(detail.reduce((o,d)=>(o[d.from_port]=1,o),{})).length,
+    dup:res.dup, exclude_o:!includeO, raw_count:rows.length, kept_count:work.length,
+    o_rows:oRows, before_o:monthAll.length, dropped_by_o:monthAll.length-monthExits.length,
+    o_exits_direct:oList.reduce((s,o)=>s+o.n,0), o_lane_list:oList,
+    next_vessel:detail.filter(d=>d.src==='同船下一港').length
+  };
+  const portSum={}, regSum={};
+  detail.forEach(d=>{
+    const p=portSum[d.from_port]||(portSum[d.from_port]={CUL:0,Partner:0});
+    p[d.kind]++;
+    const g=regSum[d.to_region]||(regSum[d.to_region]={CUL:0,Partner:0,v:{}});
+    g[d.kind]++; g.v[d.code]=1;
+  });
+  const ports=Object.keys(portSum).map(k=>({port:k,cul:portSum[k].CUL,p:portSum[k].Partner,tot:portSum[k].CUL+portSum[k].Partner}))
+    .sort((a,b)=>b.tot-a.tot);
+  const regions=Object.keys(regSum).map(k=>({region:k,cul:regSum[k].CUL,p:regSum[k].Partner,
+    v:Object.keys(regSum[k].v).length,tot:regSum[k].CUL+regSum[k].Partner})).sort((a,b)=>b.tot-a.tot);
+  return {summary:summary,lanes:laneRows,detail:detail,ports:ports,regions:regions};
+}
+function ceDefaultMonth(){
+  const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
+  return d.getFullYear()+'-'+cePad(d.getMonth()+1);
+}
+function ceGetData(month, includeO, force){
+  const key=[month,includeO?'1':'0',RAW_CSV_TEXT.length,Object.keys(LANES).length,
+    DATA_UPDATED?DATA_UPDATED.getTime():0].join('|');
+  if(!force && CE_CACHE.key===key && CE_CACHE.data) return CE_CACHE.data;
+  CE_CACHE={key:key,data:ceBuild(month,includeO)};
+  return CE_CACHE.data;
+}
+function ceRender(force){
+  const mEl=document.getElementById('ce_month'), sEl=document.getElementById('ce_scope');
+  if(!mEl||!sEl) return;
+  if(!mEl.value) mEl.value=ceDefaultMonth();
+  const month=mEl.value, includeO=sEl.value==='include';
+  if(!/^\d{4}-\d{2}$/.test(month)) return;
+  const D=ceGetData(month,includeO,force), S=D.summary;
+  nvKpis('ce_kpis',[
+    {v:String(S.records),l:'出口航次 / Exits',s:S.month},
+    {v:String(S.vessels),l:'去重船舶 / Vessels'},
+    {v:S.cul_records+' / '+S.cul_vessels,l:'CUL 航次 / 船',cls:'green'},
+    {v:S.p_records+' / '+S.p_vessels,l:'Partner 航次 / 船'},
+    {v:String(S.ex_tw_hk),l:'纯国际航次',cls:'amber',s:'至台/港 '+(S.records-S.ex_tw_hk)},
+    {v:String(S.exclude_o?S.dropped_by_o:0),l:'Type O 剔除',cls:S.exclude_o?'red':''}
+  ]);
+  const laneCols=[
+    {k:'svc',label:'航线',txt:v=>v,fmt:v=>'<span class="nv-lane">'+nvEsc(v)+'</span>'},
+    {k:'lane',label:'航线名称'},{k:'type',label:'Type'},
+    {k:'cul_v',label:'CUL 船',num:true,d:0},{k:'cul_n',label:'CUL 航次',num:true,d:0},
+    {k:'p_v',label:'Partner 船',num:true,d:0},{k:'p_n',label:'Partner 航次',num:true,d:0},
+    {k:'tot_v',label:'合计船',num:true,d:0},{k:'tot_n',label:'合计航次',num:true,d:0},
+    {k:'tw_hk',label:'至台/港',num:true,d:0},{k:'pure',label:'纯国际',num:true,d:0}
+  ];
+  const portCols=[
+    {k:'port',label:'起运港',fmt:v=>'<span class="nv-code">'+nvEsc(v)+'</span>'},
+    {k:'cul',label:'CUL 航次',num:true,d:0},{k:'p',label:'Partner 航次',num:true,d:0},
+    {k:'tot',label:'合计',num:true,d:0}
+  ];
+  const regCols=[
+    {k:'region',label:'区域'},
+    {k:'cul',label:'CUL 航次',num:true,d:0},{k:'p',label:'Partner 航次',num:true,d:0},
+    {k:'v',label:'船舶数',num:true,d:0},{k:'tot',label:'合计',num:true,d:0}
+  ];
+  const detCols=[
+    {k:'kind',label:'归属',fmt:v=>'<span class="'+(v==='CUL'?'nv-lane':'nv-pname')+'">'+nvEsc(v)+'</span>'},
+    {k:'vessel',label:'船名',fmt:v=>'<span class="nv-ship">'+nvEsc(v)+'</span>'},
+    {k:'code',label:'代码',fmt:v=>'<span class="nv-code">'+nvEsc(v)+'</span>'},
+    {k:'voyage',label:'航次'},{k:'svc',label:'航线'},{k:'lane',label:'航线名称'},
+    {k:'from_port',label:'起运港'},{k:'to_port',label:'下一港'},{k:'to_country',label:'国家/地区'},
+    {k:'dep',label:'离港时间'},{k:'src',label:'判定依据'}
+  ];
+  nvTable('ce_lanes',laneCols,D.lanes);
+  nvTable('ce_ports',portCols,D.ports);
+  nvTable('ce_regions',regCols,D.regions);
+  nvTable('ce_detail',detCols,D.detail,500);
+  const dn=document.getElementById('ce_detail_note');
+  if(dn) dn.textContent=D.detail.length.toLocaleString('en-US')+' rows; table shows up to 500, Excel contains all';
+  const note=document.getElementById('ce_note');
+  if(note) note.innerHTML='<b>独立统计，不受上方 Vessel Calls 筛选影响。</b> 出口 = 中国港（CN）离港且下一挂靠港非中国；航次记录断档时用<b>同船下一港</b>补齐（≤45 天，'
+    +S.next_vessel+' 次）。按 <b>实际离港时间 departure</b> 归属月份；CUL = operator 为 CUL，其余为 Partner；TBN 占位船 '
+    +S.tbn_records+' 次不计。'+(S.exclude_o?'已剔除 Service Type O：'+S.dropped_by_o+' 次（'+S.before_o+' → '+S.records+'）。':'含全部航线（可按 Type 筛选）。')
+    +' 数据源 bi_vessel_departure.csv（截至 '+S.source_updated+'，'+S.raw_count.toLocaleString('en-US')+' 行）；Excel 与当前月份/范围一致。';
+  const chip=document.getElementById('ce_chip');
+  if(chip) chip.textContent=D.detail.length+' exits · '+S.vessels+' vessels · '+S.source_updated;
+}
+function ceExportExcel(){
+  const mEl=document.getElementById('ce_month'), sEl=document.getElementById('ce_scope');
+  if(!mEl||!sEl) return;
+  const month=mEl.value||ceDefaultMonth(), includeO=sEl.value==='include';
+  const D=ceGetData(month,includeO,false), S=D.summary;
+  if(!D.detail.length){ alert('No voyages in this month / scope'); return; }
+  const scope=S.exclude_o?'已剔除 Service Type O 航线':'含全部航线';
+  const baseNote='数据源 bi_vessel_departure.csv（截至 '+S.source_updated+'，'+S.raw_count+' 行）｜'
+    +'口径：中国港离港且下一挂靠港非 CN｜'+scope+'｜CUL = operator 为 CUL';
+  const sumCols=[
+    {k:'svc',label:'航线',w:8},{k:'lane',label:'航线名称',w:26},{k:'type',label:'航线类型',w:8},
+    {k:'cul_v',label:'CUL 船数',num:true,d:0,w:10},{k:'cul_n',label:'CUL 航次',num:true,d:0,w:10},
+    {k:'p_v',label:'Partner 船数',num:true,d:0,w:11},{k:'p_n',label:'Partner 航次',num:true,d:0,w:11},
+    {k:'tot_v',label:'合计船舶',num:true,d:0,w:10},{k:'tot_n',label:'合计航次',num:true,d:0,w:10},
+    {k:'tw_hk',label:'其中至台/港',num:true,d:0,w:12},{k:'pure',label:'纯国际航次',num:true,d:0,w:11}
+  ];
+  const sumRows=D.lanes.map(l=>({svc:l.svc,lane:l.lane,type:l.type,cul_v:l.cul_v,cul_n:l.cul_n,
+    p_v:l.p_v,p_n:l.p_n,tot_v:l.tot_v,tot_n:l.tot_n,tw_hk:l.tw_hk,pure:l.pure}));
+  sumRows.push({svc:'合计',lane:S.lane_count+' 条航线（船舶数为去重总数，非列求和）',type:'',
+    cul_v:S.cul_vessels,cul_n:S.cul_records,p_v:S.p_vessels,p_n:S.p_records,
+    tot_v:S.vessels,tot_n:S.records,tw_hk:S.records-S.ex_tw_hk,pure:S.ex_tw_hk});
+  const detCols=[
+    {k:'vessel',label:'船名',w:30},{k:'code',label:'船代码',w:8},{k:'voyage',label:'航次',w:11},
+    {k:'svc',label:'航线',w:7},{k:'lane',label:'航线名称',w:24},{k:'from_port',label:'起运港',w:11},
+    {k:'to_port',label:'下一港',w:11},{k:'to_country',label:'到达国家/地区',w:15},
+    {k:'dep',label:'离港时间',w:17},{k:'src',label:'判定依据',w:12}
+  ];
+  const detailSheet=function(name,kind){
+    return {name:name,title:month+' · '+name,
+      note:'按离港时间排序｜'+D.detail.filter(d=>d.kind===kind).length+' 个航次｜'+scope,
+      cols:detCols,rows:D.detail.filter(d=>d.kind===kind)};
+  };
+  const n=Math.max(D.ports.length,D.regions.length), flowRows=[];
+  for(let i=0;i<n;i++){
+    const p=D.ports[i]||{}, g=D.regions[i]||{};
+    flowRows.push({port:p.port||'',cul:p.cul||'',p:p.p||'',tot:p.tot||'',
+      region:g.region||'',gcul:g.cul||'',gp:g.p||'',gv:g.v||'',gtot:g.tot||''});
+  }
+  const flowCols=[
+    {k:'port',label:'起运港',w:12},{k:'cul',label:'CUL 航次',num:true,d:0,w:11},
+    {k:'p',label:'Partner 航次',num:true,d:0,w:12},{k:'tot',label:'合计',num:true,d:0,w:9},
+    {k:'spacer',label:'',w:3},
+    {k:'region',label:'下一港区域',w:14},{k:'gcul',label:'CUL 航次',num:true,d:0,w:11},
+    {k:'gp',label:'Partner 航次',num:true,d:0,w:12},{k:'gv',label:'船舶数',num:true,d:0,w:10},
+    {k:'gtot',label:'合计',num:true,d:0,w:9}
+  ];
+  const ruleRows=[
+    {item:'统计对象',value:'bi_vessel_departure.csv 原始去重后 '+S.raw_count+' 条挂靠记录'+(S.exclude_o?('，剔除 Type O 后 '+S.kept_count+' 条'):'')},
+    {item:'时间口径',value:'离港时间 departure 落在 '+month+'-01 00:00 至月末 23:59，月按本地时间'},
+    {item:'航线范围',value:S.exclude_o?'数据层删除 Service Type O 挂靠行后再判定出口，避免 O 类航次重复占位':'全部 I / J / S / O 航线均计入'},
+    {item:'从中国开出',value:'港口前两位为 CN，且同一航次下一挂靠港前两位非 CN；CN→CN 不计'},
+    {item:'数据断档补齐',value:S.next_vessel+' 个出口用同船下一港补齐（间隔 ≤45 天）'},
+    {item:'重复记录',value:'同船代码 + 港口 + 离港分钟只保留一条，本月剔除 '+S.dup+' 条'},
+    {item:'CUL / Partner',value:'按航次 operator 字段划分，operator = CUL 记为 CUL，其余合并为 Partner'},
+    {item:'船舶数',value:'按 vessel_voyage 前 4 位去重；同船跑多条航线会在各航线下重复计入'},
+    {item:'TBN 待定船',value:S.tbn_records+' 个航次为 TBN 占位船，已从船数与航次中剔除'},
+    {item:'中国台湾/香港',value:'港口代码 TW / HK 按规则属于非 CN，已单列；纯国际 = 合计 − 至台/港'}
+  ];
+  if(S.exclude_o) ruleRows.push({item:'O 类剔除',value:S.month+'共剔除 '+S.dropped_by_o+' 个出口航次（'+S.before_o+' → '+S.records+'）：'
+    +S.o_lane_list.map(o=>o.svc+' '+o.n).join('、')});
+  const sheets=[
+    {name:'汇总',title:month+' · 中国出口航次统计',note:baseNote,cols:sumCols,rows:sumRows},
+    detailSheet('CUL 航次明细','CUL'), detailSheet('Partner 航次明细','Partner'),
+    {name:'起运港与流向',title:'起运港分布与下一港区域',note:'左侧：中国起运港；右侧：下一港区域',cols:flowCols,rows:flowRows},
+    {name:'口径说明',title:'统计口径与数据校验',note:'可复核的每一步判定',
+      cols:[{k:'item',label:'项目',w:22},{k:'value',label:'说明',w:40}],rows:ruleRows}
+  ];
+  nvXlsxWorkbook(sheets,month+'_中国出口航次统计'+(S.exclude_o?'_剔O':'')+'.xlsx');
+}
+
 /* ======================= 4. Productivity ======================= */
 function nvProdRows(){
   const basis=nvVal('nvp_basis'),from=nvVal('nvp_from'),to=nvVal('nvp_to');
@@ -2204,6 +2587,7 @@ let DATA_UPDATED = null; // last commit time of the CSV data source (from GitHub
 const CACHE_UPDATED_KEY = 'bi_vessel_csv_cache_updated_v1';
 let DATA = [];       // rows the whole page works on (Service Type O lanes already removed)
 let DATA_RAW = [];   // every row as parsed, kept so the lane gate can be re-applied
+let RAW_CSV_TEXT = ''; // original CSV bytes, needed by the China-export report's own de-duplication
 let filtered = [];
 let colVisibility = {};
 let colOrder = [];
@@ -2298,6 +2682,9 @@ function vesselVoyageNum(vv) {
   return m ? parseInt(m[1], 10) : -1;
 }
 function dedupeVesselRows(rawText) {
+  // Keep the unmodified feed for the monthly China-export statistics: that report must
+  // de-duplicate on (voyage, terminal, departure, arrival) and count TBN exits separately.
+  RAW_CSV_TEXT = rawText || '';
   // Exclude placeholder vessels starting with "TBN" (e.g. TBN1, TBN2 ...) entirely from
   // the schedule (table, panels and filters).
   const data = parseCSV(rawText).filter(r => {
