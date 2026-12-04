@@ -297,7 +297,8 @@ table.dps-table td { border:1px solid #d6dbe2; padding:3px 6px; white-space:nowr
 /* Every vessel now shows its operator, so tag colours must work on single-operator lanes too. */
 .dps-op-tag.dps-op-tag-cul     { background:#1a5f9e; color:#fff; }
 .dps-op-tag.dps-op-tag-partner { background:#1f7a3d; color:#fff; }
-/* Past calls (ETD before today): grey the port label and the ETA / ETB / ETD dates. */
+/* Past calls (ETD before today): grey the date/text rows only. The Port/terminal row stays
+   in its normal colours so terminal codes remain easy to scan. */
 td.pcell.pc-past, td.pcell.pc-past .pc-code, td.pcell.pc-past .pc-name { color:#9099a6 !important; }
 td.pcell.pc-past { background:#f0f1f3 !important; }
 /* User-defined port highlight colours (set in the Port colors toolbar). */
@@ -3528,9 +3529,10 @@ function dpsAllRange(){ const tms=dpsFilteredRows().map(dpsEtaOf).filter(Boolean
 // gets its own column, never a stacked cell).
 function dpsTimeTd(calls, field){
   const v=(calls||[]).map(c=>(c?c[field]:'')).filter(x=>x!==null && x!==undefined && x!=='');
-  if(!v.length) return '<td class="pcell pc-blank"></td>';
+  const past=dpsCellPast(calls);
+  if(!v.length) return '<td class="pcell pc-blank'+(past?' pc-past':'')+'"></td>';
   const txt=v.map(dpsFmtDT).join('  ');
-  const cls='pcell'+(dpsCellPast(calls)?' pc-past':'');
+  const cls='pcell'+(past?' pc-past':'');
   return '<td class="'+cls+'"'+(v.length>1?(' title="'+dpsEsc(txt)+'"'):'')+'>'+dpsEsc(txt)+'</td>';
 }
 // Voyage row (sits directly above ETA): which voyage this call belongs to, so a merged
@@ -3548,8 +3550,10 @@ function dpsVoyTd(calls){
 // Remark row: free text per call (empty for now).
 function dpsRemarkTd(calls){
   const v=(calls||[]).map(c=>c&&c.remark).filter(Boolean);
-  if(!v.length) return '<td class="pcell pc-blank"></td>';
-  return '<td class="pcell">'+dpsEsc(v.join(' / '))+'</td>';
+  const past=dpsCellPast(calls);
+  if(!v.length) return '<td class="pcell pc-blank'+(past?' pc-past':'')+'"></td>';
+  const cls='pcell'+(past?' pc-past':'');
+  return '<td class="'+cls+'">'+dpsEsc(v.join(' / '))+'</td>';
 }
 // delay (hours) = Estimated ETA - Planned ETA, from the source feed's planned_arrived_anchorage.
 function dpsDelayHours(c){
@@ -3569,9 +3573,11 @@ function dpsDelayText(h){
 // "delay Nh" (estimated ETA - planned ETA). Every lane uses the same layout.
 function dpsPlannedEtaTd(calls){
   const v=(calls||[]).map(function(c){ return c&&c.planned_arrived_anchorage; }).filter(Boolean);
-  if(!v.length) return '<td class="pcell pc-blank"></td>';
+  const past=dpsCellPast(calls);
+  if(!v.length) return '<td class="pcell pc-blank'+(past?' pc-past':'')+'"></td>';
   const txt=v.map(dpsFmtDT).join('  ');
-  return '<td class="pcell" title="'+dpsEsc(txt)+'">'+dpsEsc(txt)+'</td>';
+  const cls='pcell'+(past?' pc-past':'');
+  return '<td class="'+cls+'" title="'+dpsEsc(txt)+'">'+dpsEsc(txt)+'</td>';
 }
 function dpsDelayLineTd(calls){
   const parts=[], hs=[];
@@ -3593,19 +3599,18 @@ function dpsPortTd(calls){
   (calls||[]).forEach(c=>{ const t=String(c.terminal||'').toUpperCase(); if(t && terms.indexOf(t)===-1) terms.push(t); });
   const infos=terms.map(dpsNodeInfo);
   const port=dpsPortOf(calls[0].terminal);
-  const hl=dpsPortColor(port), past=dpsCellPast(calls);
-  // Highlight wins over the past-grey so a user-chosen colour stays visible.
+  const hl=dpsPortColor(port);
+  // Terminal/port row is never greyed — only the date/text rows use past-grey.
   let cls='pcell', style='';
   if(hl){ cls+=' pc-hl'; style=' style="background:'+dpsEsc(hl)+';color:#1a1a1a"'; }
-  else if(past) cls+=' pc-past';
   if(infos.length<2){
     const info=infos[0]||dpsNodeInfo(calls[0].terminal);
     const name=info.name||info.port;
-    return '<td class="'+cls+'"'+style+' title="'+dpsEsc(info.node+'  '+name+(past?' (ETD before today)':''))+'"><span class="pc-code">'+dpsEsc(info.node)+'</span><span class="pc-name">'+dpsEsc(name)+'</span></td>';
+    return '<td class="'+cls+'"'+style+' title="'+dpsEsc(info.node+'  '+name)+'"><span class="pc-code">'+dpsEsc(info.node)+'</span><span class="pc-name">'+dpsEsc(name)+'</span></td>';
   }
   const names=[];
   infos.forEach(i=>{ const n=i.name||i.port; if(n && names.indexOf(n)===-1) names.push(n); });
-  return '<td class="'+cls+'"'+style+' title="'+dpsEsc(infos.map(i=>i.node).join(' / ')+'  '+names.join(' / ')+(past?' (ETD before today)':''))+'">'
+  return '<td class="'+cls+'"'+style+' title="'+dpsEsc(infos.map(i=>i.node).join(' / ')+'  '+names.join(' / '))+'">'
     + infos.map(i=>'<span class="pc-code">'+dpsEsc(i.node)+'</span>').join('')
     + '<span class="pc-name">'+dpsEsc(names.join(' / '))+'</span></td>';
 }
@@ -3962,12 +3967,11 @@ function dpsSheetPart(svc, tabName, useFilters){
       infos.forEach(function(i){ const n=i.name||i.port; if(n && names.indexOf(n)===-1) names.push(n); });
       return infos.map(function(i){ return i.node; }).join(' / ')+(names.length?('\n'+names.join(' / ')):'');
     });
-    // Per-cell styles: a user-highlighted port wins over past-grey; both override the default.
+    // Only user-highlighted ports override the Port row style; past-grey never applies here.
     const portStyles=cols.map(function(cs){
       if(!cs.length) return null;
       const p=dpsPortOf(cs[0].terminal), hl=dpsPortColor(p);
       if(hl && book.port[p.toUpperCase()]) return book.port[p.toUpperCase()].start;
-      if(!hl && dpsCellPast(cs)) return book.past.start;
       return null;
     });
     // Proforma is two lines: planned ETA from the feed, then "delay Nh".
@@ -3994,18 +3998,18 @@ function dpsSheetPart(svc, tabName, useFilters){
     put('Port', vLabel, portCells, 3, true, vStyle, portStyles);
     // The block's voyage label sits in the Voyage row, not under the vessel name.
     put('Voyage', voyLabel, one(function(c){ return dpsVoyLabel(c.vessel_voyage); }), 4);
-    // Past calls grey the ETA / ETB / ETD dates too, using the same rule as the port label.
-    const timeStyles=cols.map(function(cs){
+    // Past calls grey the date/text rows only (not Port/terminal, not Delay).
+    const pastStyles=cols.map(function(cs){
       return (!cs.length || !dpsCellPast(cs)) ? null : book.past.base;
     });
-    put('ETA', '', one(function(c){ return dpsFmtDT(c.arrived_anchorage); }), 6, false, undefined, timeStyles);
-    put('ETB', '', one(function(c){ return dpsFmtDT(c.berth); }), 6, false, undefined, timeStyles);
-    put('ETD', '', one(function(c){ return dpsFmtDT(c.departure); }), 6, false, undefined, timeStyles);
+    put('ETA', '', one(function(c){ return dpsFmtDT(c.arrived_anchorage); }), 6, false, undefined, pastStyles);
+    put('ETB', '', one(function(c){ return dpsFmtDT(c.berth); }), 6, false, undefined, pastStyles);
+    put('ETD', '', one(function(c){ return dpsFmtDT(c.departure); }), 6, false, undefined, pastStyles);
     if(dpsHasPf(svc)){
-      put('Proforma', '', planCells, 10);
+      put('Proforma', '', planCells, 10, false, undefined, pastStyles);
       put('Delay', '', delayCells, 9);
     }
-    put('Remark', '', remarkCells, 9);
+    put('Remark', '', remarkCells, 9, false, undefined, pastStyles);
   });
   if(!sel.length){
     rowsXml.push('<row r="1">'+xlsxStrCell('A1','Port',1)+xlsxStrCell('B1','Vessel / Code / Voyage',2)+'</row>');
