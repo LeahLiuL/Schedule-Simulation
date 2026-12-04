@@ -298,9 +298,10 @@ table.dps-table td { border:1px solid #d6dbe2; padding:3px 6px; white-space:nowr
 .dps-op-tag.dps-op-tag-cul     { background:#1a5f9e; color:#fff; }
 .dps-op-tag.dps-op-tag-partner { background:#1f7a3d; color:#fff; }
 /* Past calls (ETD before today): grey the date/text rows only. The Port/terminal row stays
-   in its normal colours so terminal codes remain easy to scan. */
-td.pcell.pc-past, td.pcell.pc-past .pc-code, td.pcell.pc-past .pc-name { color:#9099a6 !important; }
-td.pcell.pc-past { background:#f0f1f3 !important; }
+   in its normal colours so terminal codes remain easy to scan. Slightly deeper grey makes
+   historical voyages stand apart from the live schedule at a glance. */
+td.pcell.pc-past, td.pcell.pc-past .pc-code, td.pcell.pc-past .pc-name { color:#7b8593 !important; }
+td.pcell.pc-past { background:#edf0f3 !important; }
 /* User-defined port highlight colours (set in the Port colors toolbar). */
 td.pcell.pc-hl { font-weight:800; }
 td.pcell.pc-hl .pc-code { font-weight:800; }
@@ -335,6 +336,8 @@ td.pcell.pc-hl .pc-code { font-weight:800; }
 .dps-row-pf2 td.pcell.dps-delay-late  { color:#c5221f !important; }
 .dps-row-pf2 td.pcell.dps-delay-early { color:#137333 !important; }
 .dps-row-pf2 td.pcell.dps-delay-zero  { color:#5f6368 !important; }
+/* Historic delay loses its late/early colour so it recedes with the other past rows. */
+.dps-row-pf2 td.pcell.dps-pf-delay.pc-past { color:#7b8593 !important; background:#edf0f3 !important; }
 td.pcell .pc-code { display:block; font-size:11.5px; font-weight:800; letter-spacing:.2px; line-height:1.2; color:#1a237e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 td.pcell .pc-name { display:block; font-size:9px; line-height:1.15; color:#5b6474; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
 td.pcell.pc-blank { background:#fafbfd; }
@@ -3585,10 +3588,11 @@ function dpsDelayLineTd(calls){
     const h=dpsDelayHours(c); if(h===null) return;
     hs.push(h); parts.push(dpsDelayText(h));
   });
-  if(!parts.length) return '<td class="pcell pc-blank"></td>';
+  const past=dpsCellPast(calls);
+  if(!parts.length) return '<td class="pcell pc-blank'+(past?' pc-past':'')+'"></td>';
   const h0=hs[0], cls=h0>0?'dps-delay-late':(h0<0?'dps-delay-early':'dps-delay-zero');
   const txt=parts.join('  ');
-  return '<td class="pcell dps-pf-delay '+cls+'" title="'+dpsEsc(txt)+'">'+dpsEsc(txt)+'</td>';
+  return '<td class="pcell dps-pf-delay '+cls+(past?' pc-past':'')+'" title="'+dpsEsc(txt)+'">'+dpsEsc(txt)+'</td>';
 }
 // Port cell: the terminal node code (e.g. TWKELT01) large, the terminal name small below.
 // A port-anchored column can hold two terminals of the same city (CNNAST04 + CNNAST05): list
@@ -3852,7 +3856,7 @@ function dpsBuildXlsxStyles(){
   book.op.partner=addFill('DFF2E4','FF17562B');
   const pcs=dpsLoadPortColors();
   Object.keys(pcs).forEach(function(p){ book.port[p.toUpperCase()]=addFill(pcs[p],'FF1A1A1A'); });
-  book.past=addFill('F0F1F3','FF9099A6');
+  book.past=addFill('EDF0F3','FF7B8593');
   book.xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
     '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts>'+
@@ -3998,7 +4002,7 @@ function dpsSheetPart(svc, tabName, useFilters){
     put('Port', vLabel, portCells, 3, true, vStyle, portStyles);
     // The block's voyage label sits in the Voyage row, not under the vessel name.
     put('Voyage', voyLabel, one(function(c){ return dpsVoyLabel(c.vessel_voyage); }), 4);
-    // Past calls grey the date/text rows only (not Port/terminal, not Delay).
+    // Past calls grey every data row except Port/terminal and Voyage — Delay included.
     const pastStyles=cols.map(function(cs){
       return (!cs.length || !dpsCellPast(cs)) ? null : book.past.base;
     });
@@ -4007,7 +4011,7 @@ function dpsSheetPart(svc, tabName, useFilters){
     put('ETD', '', one(function(c){ return dpsFmtDT(c.departure); }), 6, false, undefined, pastStyles);
     if(dpsHasPf(svc)){
       put('Proforma', '', planCells, 10, false, undefined, pastStyles);
-      put('Delay', '', delayCells, 9);
+      put('Delay', '', delayCells, 9, false, undefined, pastStyles);
     }
     put('Remark', '', remarkCells, 9, false, undefined, pastStyles);
   });
