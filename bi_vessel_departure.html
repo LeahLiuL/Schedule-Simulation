@@ -2239,6 +2239,128 @@ function ceRender(force){
   const chip=document.getElementById('ce_chip');
   if(chip) chip.textContent=D.detail.length+' exits · '+S.vessels+' vessels · '+S.source_updated;
 }
+/* ===== Exact-format XLSX writer for the China-export report =====
+   Reproduces the workbook rendered by china-export-stats/mk_month_xlsx.py:
+   Microsoft YaHei, navy header, zebra rows, blue total row, light-blue rule keys,
+   merged titles, per-sheet column widths / row heights / freeze panes / auto filters.
+   Uses the same zip + OOXML primitives as the rest of the page (no CDN). */
+const CEX_FONTS=[
+  '<font><name val="Calibri"/><family val="2"/><color theme="1"/><sz val="11"/><scheme val="minor"/></font>',
+  '<font><name val="Microsoft YaHei"/><b val="1"/><color rgb="001F3864"/><sz val="15"/></font>',
+  '<font><name val="Microsoft YaHei"/><color rgb="00595959"/><sz val="9"/></font>',
+  '<font><name val="Microsoft YaHei"/><b val="1"/><color rgb="00FFFFFF"/><sz val="10"/></font>',
+  '<font><name val="Microsoft YaHei"/><sz val="10"/></font>',
+  '<font><name val="Microsoft YaHei"/><color rgb="00FFFFFF"/><sz val="9"/></font>',
+  '<font><name val="Microsoft YaHei"/><b val="1"/><sz val="10"/></font>',
+  '<font><name val="Microsoft YaHei"/><b val="1"/><color rgb="001F3864"/><sz val="10"/></font>'
+];
+const CEX_FILLS=[
+  '<fill><patternFill/></fill>',
+  '<fill><patternFill patternType="gray125"/></fill>',
+  '<fill><patternFill patternType="solid"><fgColor rgb="001F3864"/></patternFill></fill>',
+  '<fill><patternFill patternType="solid"><fgColor rgb="00F2F2F2"/></patternFill></fill>',
+  '<fill><patternFill patternType="solid"><fgColor rgb="002E5C9A"/></patternFill></fill>',
+  '<fill><patternFill patternType="solid"><fgColor rgb="00DCE6F1"/></patternFill></fill>'
+];
+const CEX_BORDERS=[
+  '<border><left/><right/><top/><bottom/><diagonal/></border>',
+  '<border><left style="thin"><color rgb="00BFBFBF"/></left><right style="thin"><color rgb="00BFBFBF"/></right><top style="thin"><color rgb="00BFBFBF"/></top><bottom style="thin"><color rgb="00BFBFBF"/></bottom><diagonal/></border>'
+];
+// cellXfs ids (must match cex styles.xml order)
+const CEX={
+  DEF:0, TITLE:1, SUB:2, HDR:3, CTR:4, LEFT:5, CTR_Z:6, LEFT_Z:7,
+  TOTAL:8, NOTE:9, RULE_KEY:10, RULE_VAL:11, SECTION:12, WHITE9:13
+};
+function cexStylesXml(){
+  const f=CEX_FONTS, fl=CEX_FILLS, bd=CEX_BORDERS;
+  const mk=(font,fill,border,al,wrap)=>'<xf numFmtId="0" fontId="'+font+'" fillId="'+fill+'" borderId="'+border+'"'
+    +(al?' applyAlignment="1"':'')+' pivotButton="0" quotePrefix="0" xfId="0"'
+    +(al?('><alignment horizontal="'+al+'" vertical="center"'+(wrap?' wrapText="1"':'')+'/></xf>'):'/>');
+  const xf=[
+    mk(0,0,0,null),                 // 0 default
+    mk(1,0,0,'left'),               // 1 title 15pt navy
+    mk(2,0,0,'left'),               // 2 sub 9pt grey
+    mk(3,2,1,'center'),             // 3 header white on navy + border
+    mk(4,0,1,'center'),             // 4 body centre + border
+    mk(4,0,1,'left'),               // 5 body left + border
+    mk(4,3,1,'center'),             // 6 body centre zebra + border
+    mk(4,3,1,'left'),               // 7 body left zebra + border
+    mk(3,4,1,'center'),             // 8 total white on blue + border
+    mk(2,0,0,'left',true),          // 9 note grey wrap
+    mk(6,5,1,'left'),               // 10 rule key bold on light-blue + border
+    mk(4,0,1,'left',true),          // 11 rule value wrap + border
+    mk(7,0,0,null),                 // 12 section title 10pt navy bold
+    mk(5,0,1,'left')                // 13 white 9pt on blue (total note cell)
+  ];
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<numFmts count="0"/>'
+    +'<fonts count="'+f.length+'">'+f.join('')+'</fonts>'
+    +'<fills count="'+fl.length+'">'+fl.join('')+'</fills>'
+    +'<borders count="'+bd.length+'">'+bd.join('')+'</borders>'
+    +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    +'<cellXfs count="'+xf.length+'">'+xf.join('')+'</cellXfs>'
+    +'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0" hidden="0"/></cellStyles>'
+    +'<tableStyles count="0" defaultTableStyle="TableStyleMedium9" defaultPivotStyle="PivotStyleLight16"/>'
+    +'</styleSheet>';
+}
+function cexStr(ref,val,s){ return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t>'+xlsxEsc(val)+'</t></is></c>'; }
+function cexNum(ref,val,s){ return '<c r="'+ref+'" s="'+s+'" t="n"><v>'+val+'</v></c>'; }
+function cexSheetXml(sh){
+  const cols=sh.cols||[], rows=sh.rows||[], n=cols.length, last=xlsxCol(n), lr=sh.lastRow;
+  let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<dimension ref="A1:'+last+lr+'"/>'
+    +'<sheetViews><sheetView showGridLines="0" workbookViewId="0">';
+  if(sh.freeze){ x+='<pane xSplit="'+sh.freeze.x+'" ySplit="'+sh.freeze.y+'" topLeftCell="'+sh.freeze.cell+'" activePane="'+sh.freeze.active+'" state="frozen"/>'; }
+  x+='<selection '+(sh.freeze?'pane="'+sh.freeze.active+'" ':'')+'activeCell="A1" sqref="A1"/></sheetView></sheetViews>'
+    +'<sheetFormatPr baseColWidth="8" defaultRowHeight="15"/>'
+    +'<cols>'+cols.map((w,i)=>'<col width="'+w+'" customWidth="1" min="'+(i+1)+'" max="'+(i+1)+'"/>').join('')+'</cols>'
+    +'<sheetData>'+rows.join('')+'</sheetData>';
+  if(sh.autoFilter) x+='<autoFilter ref="'+sh.autoFilter+'"/>';
+  if(sh.merges&&sh.merges.length) x+='<mergeCells count="'+sh.merges.length+'">'+sh.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>';
+  x+='<pageMargins left="0.75" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/></worksheet>';
+  return x;
+}
+function cexWorkbook(sheets,filename){
+  if(!sheets.length){ alert('No data to export'); return; }
+  const enc=new TextEncoder();
+  const names=sheets.map(s=>s.name);
+  const wbXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<workbookPr/><workbookProtection/><bookViews><workbookView visibility="visible" minimized="0" showHorizontalScroll="1" showVerticalScroll="1" showSheetTabs="1" tabRatio="600" firstSheet="0" activeTab="0" autoFilterDateGrouping="1"/></bookViews>'
+    +'<sheets>'+names.map((n,i)=>'<sheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" name="'+xlsxEsc(n)+'" sheetId="'+(i+1)+'" state="visible" r:id="rId'+(i+1)+'"/>').join('')+'</sheets>'
+    +'<calcPr calcId="124519" fullCalcOnLoad="1"/></workbook>';
+  let wbRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+  sheets.forEach((s,i)=>{ wbRels+='<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="/xl/worksheets/sheet'+(i+1)+'.xml" Id="rId'+(i+1)+'"/>'; });
+  wbRels+='<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml" Id="rId'+(sheets.length+1)+'"/></Relationships>';
+  const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    +'<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml" Id="rId1"/>'
+    +'</Relationships>';
+  const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    +'<Default Extension="xml" ContentType="application/xml"/>'
+    +'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    +sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')
+    +'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>';
+  const files=[
+    {name:'[Content_Types].xml',data:enc.encode(ct)},
+    {name:'_rels/.rels',data:enc.encode(rootRels)},
+    {name:'xl/workbook.xml',data:enc.encode(wbXml)},
+    {name:'xl/_rels/workbook.xml.rels',data:enc.encode(wbRels)},
+    {name:'xl/styles.xml',data:enc.encode(cexStylesXml())}
+  ];
+  sheets.forEach((s,i)=>files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:enc.encode(cexSheetXml(s))}));
+  const blob=new Blob([xlsxZip(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=filename;
+  if(document.body) document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ try{ URL.revokeObjectURL(a.href); }catch(e){} if(a.parentNode) a.parentNode.removeChild(a); },1200);
+}
 function ceExportExcel(){
   const mEl=document.getElementById('ce_month'), sEl=document.getElementById('ce_scope');
   if(!mEl||!sEl) return;
@@ -2246,67 +2368,148 @@ function ceExportExcel(){
   const D=ceGetData(month,includeO,false), S=D.summary;
   if(!D.detail.length){ alert('No voyages in this month / scope'); return; }
   const scope=S.exclude_o?'已剔除 Service Type O 航线':'含全部航线';
-  const baseNote='数据源 bi_vessel_departure.csv（截至 '+S.source_updated+'，'+S.raw_count+' 行）｜'
-    +'口径：中国港离港且下一挂靠港非 CN｜'+scope+'｜CUL = operator 为 CUL';
-  const sumCols=[
-    {k:'svc',label:'航线',w:8},{k:'lane',label:'航线名称',w:26},{k:'type',label:'航线类型',w:8},
-    {k:'cul_v',label:'CUL 船数',num:true,d:0,w:10},{k:'cul_n',label:'CUL 航次',num:true,d:0,w:10},
-    {k:'p_v',label:'Partner 船数',num:true,d:0,w:11},{k:'p_n',label:'Partner 航次',num:true,d:0,w:11},
-    {k:'tot_v',label:'合计船舶',num:true,d:0,w:10},{k:'tot_n',label:'合计航次',num:true,d:0,w:10},
-    {k:'tw_hk',label:'其中至台/港',num:true,d:0,w:12},{k:'pure',label:'纯国际航次',num:true,d:0,w:11}
-  ];
-  const sumRows=D.lanes.map(l=>({svc:l.svc,lane:l.lane,type:l.type,cul_v:l.cul_v,cul_n:l.cul_n,
-    p_v:l.p_v,p_n:l.p_n,tot_v:l.tot_v,tot_n:l.tot_n,tw_hk:l.tw_hk,pure:l.pure}));
-  sumRows.push({svc:'合计',lane:S.lane_count+' 条航线（船舶数为去重总数，非列求和）',type:'',
-    cul_v:S.cul_vessels,cul_n:S.cul_records,p_v:S.p_vessels,p_n:S.p_records,
-    tot_v:S.vessels,tot_n:S.records,tw_hk:S.records-S.ex_tw_hk,pure:S.ex_tw_hk});
-  const detCols=[
-    {k:'vessel',label:'船名',w:30},{k:'code',label:'船代码',w:8},{k:'voyage',label:'航次',w:11},
-    {k:'svc',label:'航线',w:7},{k:'lane',label:'航线名称',w:24},{k:'from_port',label:'起运港',w:11},
-    {k:'to_port',label:'下一港',w:11},{k:'to_country',label:'到达国家/地区',w:15},
-    {k:'dep',label:'离港时间',w:17},{k:'src',label:'判定依据',w:12}
-  ];
-  const detailSheet=function(name,kind){
-    return {name:name,title:month+' · '+name,
-      note:'按离港时间排序｜'+D.detail.filter(d=>d.kind===kind).length+' 个航次｜'+scope,
-      cols:detCols,rows:D.detail.filter(d=>d.kind===kind)};
+  // Build the exact-format workbook (mirrors mk_month_xlsx.py) from the same D / S.
+  const cnMonth=month.slice(0,4)+' 年 '+parseInt(month.slice(5,7),10)+' 月';
+  const DAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+  const lastDay=DAYS[parseInt(month.slice(5,7),10)-1];
+  const nOps=Object.keys(D.detail.reduce((o,d)=>(o[d.operator]=1,o),{})).length;
+  const partnerCount=Math.max(0,nOps-1);
+  const sumV=D.lanes.reduce((a,l)=>a+l.cul_v+l.p_v,0);
+  const dupSum=D.lanes.reduce((a,l)=>a+(l.tot_n-l.tw_hk),0);
+  const titleRow=(text,sub,span,lastCol)=>{
+    const rows=[];
+    rows.push('<row r="1" ht="30" customHeight="1">'+cexStr('A1',text,CEX.TITLE)+'</row>');
+    rows.push('<row r="2" ht="20" customHeight="1">'+cexStr('A2',sub,CEX.SUB)+'</row>');
+    return {rows:rows,merges:['A1:'+lastCol+'1','A2:'+lastCol+'2']};
   };
-  const n=Math.max(D.ports.length,D.regions.length), flowRows=[];
-  for(let i=0;i<n;i++){
-    const p=D.ports[i]||{}, g=D.regions[i]||{};
-    flowRows.push({port:p.port||'',cul:p.cul||'',p:p.p||'',tot:p.tot||'',
-      region:g.region||'',gcul:g.cul||'',gp:g.p||'',gv:g.v||'',gtot:g.tot||''});
+  const hdrRow=(r,labels,widths)=>'<row r="'+r+'" ht="26" customHeight="1">'
+    +labels.map((l,i)=>cexStr(xlsxCol(i+1)+r,l,CEX.HDR)).join('')+'</row>';
+
+  // ---- Sheet 1: 汇总 ----
+  const s1rows=[], s1cols=[8,26,8,10,10,11,11,10,10,12,11];
+  const sumSub='数据源 BI Vessel Departure（'+S.raw_count+' 条挂靠记录，截至 '+S.source_updated+'）'
+    +'｜口径：中国港口离港，且下一挂靠港不在中国（港口国别代码非 CN）｜'+scope
+    +'｜CUL = 航次 operator 为 CUL，Partner = 其余 '+partnerCount+' 家 operator';
+  const t1=titleRow(cnMonth+' · 从中国港口开出的船舶统计',sumSub,11,'K');
+  s1rows.push(t1.rows[0],t1.rows[1]);
+  s1rows.push(hdrRow(4,['航线','航线名称','航线类型','CUL 船数','CUL 航次','Partner 船数','Partner 航次','合计船舶','合计航次','其中至台/港','纯国际航次'],s1cols));
+  let r1=5;
+  D.lanes.forEach((l,i)=>{
+    const vals=[l.svc,l.lane,l.type,l.cul_v,l.cul_n,l.p_v,l.p_n,l.tot_v,l.tot_n,l.tw_hk,l.pure];
+    const nums=[0,0,0,1,1,1,1,1,1,1,1];
+    const st=vals.map((v,j)=> (j===1 ? (i%2===1?CEX.LEFT_Z:CEX.LEFT) : (i%2===1?CEX.CTR_Z:CEX.CTR)));
+    s1rows.push('<row r="'+r1+'">'+vals.map((v,j)=>nums[j]?cexNum(xlsxCol(j+1)+r1,v,st[j]):cexStr(xlsxCol(j+1)+r1,v,st[j])).join('')+'</row>');
+    r1++;
+  });
+  const totRow=r1;
+  const totVals=['合计',S.lane_count+' 条航线（船舶数为去重总数，非列求和）',null,S.cul_vessels,S.cul_records,S.p_vessels,S.p_records,S.vessels,S.records,S.records-S.ex_tw_hk,S.ex_tw_hk];
+  // Reproduce Python: A,B styled via loop (10pt bold white, blue fill) after the explicit 9pt white set.
+  s1rows.push('<row r="'+totRow+'">'
+    +cexStr('A'+totRow,'合计',CEX.TOTAL)
+    +cexStr('B'+totRow,totVals[1],CEX.TOTAL)
+    +'<c r="C'+totRow+'" s="'+CEX.TOTAL+'" t="n"></c>'
+    +totVals.slice(3).map((v,j)=>cexNum(xlsxCol(j+4)+totRow,v,CEX.TOTAL)).join('')+'</row>');
+  let note='';
+  if(S.exclude_o) note+='① 已剔除 Service Type O 航线，本月因此减少 '+S.dropped_by_o+' 个出口航次（剔除前 '+S.before_o+' → 剔除后 '+S.records+'），明细见「口径说明」。';
+  else note+='① 未剔除 Service Type O 航线，可按「航线类型」列筛选。';
+  note+='② 某条船当月跑多条航线时会在多条航线下各计一次，故各航线船数之和 '+sumV+' > 去重总数 '+S.vessels+'。'
+    +'③ 「其中至台/港」= 下一港为中国台湾或中国香港，按港口代码判定，业务上通常不计为国际出口。'
+    +'④ 未包含 TBN 待定船 '+S.tbn_records+' 个航次。';
+  const noteRow=totRow+1;
+  s1rows.push('<row r="'+noteRow+'" ht="42" customHeight="1">'+cexStr('A'+noteRow,'注：'+note,CEX.NOTE)+'</row>');
+  const sheet1={name:'汇总',cols:s1cols,lastRow:noteRow,rows:s1rows,
+    freeze:{x:2,y:4,cell:'C5',active:'bottomRight'},autoFilter:'A4:K'+(totRow-1),
+    merges:['A1:K1','A2:K2','A'+noteRow+':K'+noteRow]};
+
+  // ---- Sheet 2/3: 明细 ----
+  const detCols=[30,8,11,7,24,11,11,15,17,12];
+  const detLabels=['船名','船代码','航次','航线','航线名称','起运港','下一港','到达国家/地区','离港时间','判定依据'];
+  const detailSheet=function(name,kind){
+    const ds=D.detail.filter(d=>d.kind===kind);
+    const rows=[], t=titleRow(name+' · '+cnMonth+'从中国港口开出的航次明细',
+      '按离港时间排序｜共 '+ds.length+' 个航次 / '+Object.keys(ds.reduce((o,d)=>(o[d.code]=1,o),{})).length+' 艘船｜'+scope,10,'J');
+    rows.push(t.rows[0],t.rows[1],hdrRow(4,detLabels,detCols));
+    let rr=5;
+    ds.forEach((d,i)=>{
+      const vals=[d.vessel,d.code,d.voyage,d.svc,d.lane,d.from_port,d.to_port,d.to_region||d.to_country,d.dep,d.src];
+      const centered=[2,3,4,6,7,10];
+      const st=vals.map((v,j)=>centered.indexOf(j+1)>=0 ? (i%2===1?CEX.CTR_Z:CEX.CTR) : (i%2===1?CEX.LEFT_Z:CEX.LEFT));
+      rows.push('<row r="'+rr+'">'+vals.map((v,j)=>cexStr(xlsxCol(j+1)+rr,v,st[j])).join('')+'</row>');
+      rr++;
+    });
+    return {name:name,cols:detCols,lastRow:rr-1,rows:rows,freeze:{x:0,y:4,cell:'A5',active:'bottomLeft'},
+      autoFilter:'A4:J'+(rr-1),merges:['A1:J1','A2:J2']};
+  };
+
+  // ---- Sheet 4: 起运港与流向 ----
+  const flowCols=[12,11,12,9,3,14,11,12,10,9];
+  const frows=[], tf=titleRow('起运港分布与货物/船舶流向','左侧：按中国起运港；右侧：按下一港所在区域',10,'J');
+  frows.push(tf.rows[0],tf.rows[1]);
+  frows.push('<row r="4" ht="26" customHeight="1">'
+    +['起运港','CUL 航次','Partner 航次','合计'].map((l,i)=>cexStr(xlsxCol(i+1)+'4',l,CEX.HDR)).join('')
+    +['下一港区域','CUL 航次','Partner 航次','船舶数','合计'].map((l,i)=>cexStr(xlsxCol(i+6)+'4',l,CEX.HDR)).join('')+'</row>');
+  const nf=Math.max(D.ports.length,D.regions.length);
+  let rf=5;
+  for(let i=0;i<nf;i++){
+    const p=D.ports[i]||{}, g=D.regions[i]||{}, z=i%2===1;
+    let row='';
+    if(D.ports[i]){
+      ['port','cul','p','tot'].forEach((k,j)=>{
+        const v=p[k], st=j===0?(z?CEX.LEFT_Z:CEX.LEFT):(z?CEX.CTR_Z:CEX.CTR);
+        row+= j===0 ? cexStr(xlsxCol(j+1)+rf,v,st) : cexNum(xlsxCol(j+1)+rf,v,st);
+      });
+    }
+    if(D.regions[i]){
+      ['region','cul','p','v','tot'].forEach((k,j)=>{
+        const v=g[k], st=j===0?(z?CEX.LEFT_Z:CEX.LEFT):(z?CEX.CTR_Z:CEX.CTR);
+        row+= j===0 ? cexStr(xlsxCol(j+6)+rf,v,st) : cexNum(xlsxCol(j+6)+rf,v,st);
+      });
+    }
+    frows.push('<row r="'+rf+'">'+row+'</row>'); rf++;
   }
-  const flowCols=[
-    {k:'port',label:'起运港',w:12},{k:'cul',label:'CUL 航次',num:true,d:0,w:11},
-    {k:'p',label:'Partner 航次',num:true,d:0,w:12},{k:'tot',label:'合计',num:true,d:0,w:9},
-    {k:'spacer',label:'',w:3},
-    {k:'region',label:'下一港区域',w:14},{k:'gcul',label:'CUL 航次',num:true,d:0,w:11},
-    {k:'gp',label:'Partner 航次',num:true,d:0,w:12},{k:'gv',label:'船舶数',num:true,d:0,w:10},
-    {k:'gtot',label:'合计',num:true,d:0,w:9}
+  const sheet4={name:'起运港与流向',cols:flowCols,lastRow:rf-1,rows:frows,merges:['A1:J1','A2:J2']};
+
+  // ---- Sheet 5: 口径说明 ----
+  const ruleCols=[22,96];
+  const items=[
+    ['统计对象','BI Vessel Departure 明细（bi_vessel_departure.csv），原始去重后 '+S.raw_count+' 条挂靠记录'+(S.exclude_o?'，剔除 Service Type O 航线后剩 '+S.kept_count+' 条':'')+'。'],
+    ['时间口径','以「离开中国港口的实际离港时间 departure」为准，取 '+month+'-01 00:00 至 '+month+'-'+(lastDay<10?'0'+lastDay:lastDay)+' 23:59。'],
+    ['航线范围',S.exclude_o
+      ?'按要求剔除 Service Type = O 的航线（内支线 / 中转线），本表只保留 I 国际线、J 联营线、S 支线。剔除方式为在数据层删除 O 类航线的全部挂靠行，再做出口判定，因此同一离港不会被 O 类航次重复计入。'
+      :'未剔除 Service Type O 航线（内支线 / 中转线），全部 I / J / S / O 航线均计入，可按「航线类型」列筛选。'],
+    ['「从中国开出」','某次挂靠的港口代码前两位为 CN，且该航次的下一个挂靠港代码前两位不是 CN。'],
+    ['一航次多港','一条船在中国挂多个港（如 南沙→深圳→汕头）时，只有最后一个中国港的离港算一次出口，中间 CN→CN 不计。'],
+    ['数据断档补齐',S.next_vessel+' 个航次在数据里到中国港就结束了，这部分用「同一艘船的下一个挂靠港」补齐（间隔 ≤45 天）。明细表「判定依据」列标注为「同船下一港」。'],
+    ['重复记录','同一艘船、同一港口、同一离港时间若被两个航次号重复记录，只保留一条（'+cnMonth+'内共剔除 '+S.dup+' 条）。'],
+    ['CUL / Partner','按航次的 operator 字段划分：operator = CUL 记为 CUL，其余 '+partnerCount+' 家合并为 Partner。'],
+    ['船舶数','按船名代码（vessel_voyage 前 4 位）去重；同一艘船当月跑多条航线会在各航线下重复计入。'],
+    ['TBN 待定船',S.tbn_records+' 个航次为 TBN 占位船（船名未定），已从船数与航次中剔除。'],
+    ['中国台湾/香港','港口代码为 TW / HK，按规则属于「非 CN」，已单独标注。「纯国际航次」= 合计 - 至台/港。']
   ];
-  const ruleRows=[
-    {item:'统计对象',value:'bi_vessel_departure.csv 原始去重后 '+S.raw_count+' 条挂靠记录'+(S.exclude_o?('，剔除 Type O 后 '+S.kept_count+' 条'):'')},
-    {item:'时间口径',value:'离港时间 departure 落在 '+month+'-01 00:00 至月末 23:59，月按本地时间'},
-    {item:'航线范围',value:S.exclude_o?'数据层删除 Service Type O 挂靠行后再判定出口，避免 O 类航次重复占位':'全部 I / J / S / O 航线均计入'},
-    {item:'从中国开出',value:'港口前两位为 CN，且同一航次下一挂靠港前两位非 CN；CN→CN 不计'},
-    {item:'数据断档补齐',value:S.next_vessel+' 个出口用同船下一港补齐（间隔 ≤45 天）'},
-    {item:'重复记录',value:'同船代码 + 港口 + 离港分钟只保留一条，本月剔除 '+S.dup+' 条'},
-    {item:'CUL / Partner',value:'按航次 operator 字段划分，operator = CUL 记为 CUL，其余合并为 Partner'},
-    {item:'船舶数',value:'按 vessel_voyage 前 4 位去重；同船跑多条航线会在各航线下重复计入'},
-    {item:'TBN 待定船',value:S.tbn_records+' 个航次为 TBN 占位船，已从船数与航次中剔除'},
-    {item:'中国台湾/香港',value:'港口代码 TW / HK 按规则属于非 CN，已单列；纯国际 = 合计 − 至台/港'}
-  ];
-  if(S.exclude_o) ruleRows.push({item:'O 类剔除',value:S.month+'共剔除 '+S.dropped_by_o+' 个出口航次（'+S.before_o+' → '+S.records+'）：'
-    +S.o_lane_list.map(o=>o.svc+' '+o.n).join('、')});
-  const sheets=[
-    {name:'汇总',title:month+' · 中国出口航次统计',note:baseNote,cols:sumCols,rows:sumRows},
-    detailSheet('CUL 航次明细','CUL'), detailSheet('Partner 航次明细','Partner'),
-    {name:'起运港与流向',title:'起运港分布与下一港区域',note:'左侧：中国起运港；右侧：下一港区域',cols:flowCols,rows:flowRows},
-    {name:'口径说明',title:'统计口径与数据校验',note:'可复核的每一步判定',
-      cols:[{k:'item',label:'项目',w:22},{k:'value',label:'说明',w:40}],rows:ruleRows}
-  ];
-  nvXlsxWorkbook(sheets,month+'_中国出口航次统计'+(S.exclude_o?'_剔O':'')+'.xlsx');
+  if(S.exclude_o) items.splice(3,0,['O 类剔除量',cnMonth+'共剔除 '+S.dropped_by_o+' 个出口航次，剔除前 '+S.before_o+' → 剔除后 '+S.records+'（见下表）。']);
+  const rrows=[], tr=titleRow('统计口径与数据校验','可复核的每一步判定',2,'B');
+  rrows.push(tr.rows[0],tr.rows[1]);
+  let r5=4;
+  const ruleMerges=['A1:B1','A2:B2'];
+  items.forEach(it=>{
+    rrows.push('<row r="'+r5+'" ht="34" customHeight="1">'+cexStr('A'+r5,it[0],CEX.RULE_KEY)+cexStr('B'+r5,it[1],CEX.RULE_VAL)+'</row>');
+    r5++;
+  });
+  if(S.exclude_o && S.o_lane_list && S.o_lane_list.length){
+    r5+=1;
+    rrows.push('<row r="'+r5+'">'+cexStr('A'+r5,'已剔除的 Service Type O 航线（'+cnMonth+'）',CEX.SECTION)+'</row>');
+    ruleMerges.push('A'+r5+':B'+r5); r5++;
+    rrows.push('<row r="'+r5+'">'+cexStr('A'+r5,'航线',CEX.HDR)+cexStr('B'+r5,'剔除的出口航次',CEX.HDR)+'</row>'); r5++;
+    S.o_lane_list.forEach((o,i)=>{
+      rrows.push('<row r="'+r5+'">'+cexStr('A'+r5,o.svc+' · '+o.name,i%2===1?CEX.LEFT_Z:CEX.LEFT)
+        +cexNum('B'+r5,o.n,i%2===1?CEX.LEFT_Z:CEX.LEFT)+'</row>'); r5++;
+    });
+    rrows.push('<row r="'+r5+'">'+cexStr('A'+r5,'合计',CEX.RULE_KEY)+cexStr('B'+r5,S.dropped_by_o+' 个航次',CEX.RULE_KEY)+'</row>'); r5++;
+  }
+  const sheet5={name:'口径说明',cols:ruleCols,lastRow:r5-1,rows:rrows,merges:ruleMerges};
+
+  cexWorkbook([sheet1,detailSheet('CUL 航次明细','CUL'),detailSheet('Partner 航次明细','Partner'),sheet4,sheet5],
+    month+'_中国出口航次统计'+(S.exclude_o?'_剔O':'')+'.xlsx');
 }
 
 /* ======================= 4. Productivity ======================= */
