@@ -523,6 +523,19 @@ section.view.nv-view[hidden] { display:none; }
 .nv-colitem:hover { background:#f2f7fd; }
 .nv-colitem input { margin:0; flex-shrink:0; }
 .nv-colitem span { overflow:hidden; text-overflow:ellipsis; }
+/* Vessel Calls: sheet picker for the Excel export */
+.nv-sheetpick { width:330px; }
+.nv-sheetpick .nv-colgroup { display:flex; align-items:center; justify-content:space-between; }
+.nv-sheetpick .nv-colgroup b { color:#1F4E79; font-weight:700; }
+.nv-sheetpick .nv-colgroup .lk { font-size:10px; font-weight:600; color:#1F4E79; cursor:pointer; margin-left:10px; }
+.nv-sheetpick .nv-colgroup .lk:hover { text-decoration:underline; }
+.nv-sheetpick .nv-sheetsub { font-size:10px; color:#8a9bb0; padding:1px 11px 3px; }
+.nv-sheetpick .nv-sheetfoot { display:flex; align-items:center; gap:6px; padding:8px 10px 2px;
+  border-top:1px solid #eef1f5; position:sticky; bottom:0; background:#fff; }
+.nv-sheetpick .nv-sheetfoot button { font-size:11px; padding:5px 9px; border:1px solid #c9d5e2;
+  border-radius:4px; background:#f7fafe; color:#1F4E79; cursor:pointer; font-weight:600; }
+.nv-sheetpick .nv-sheetfoot .go { margin-left:auto; background:#2E7D32; border-color:#2E7D32; color:#fff; }
+.nv-sheetpick .nv-sheetfoot .go:hover { background:#256428; }
 /* Keep the control strip on ONE line at 1600px even with the Columns button. */
 .nv-ctl { gap:7px; }
 .nv-ctl input[type="date"] { width:118px; }
@@ -828,7 +841,10 @@ section.view.nv-view[hidden] { display:none; }
       <button class="nv-colbtn" onclick="nvToggleColPanel(event,'nvc_detail')">&#9881; Columns</button>
       <div class="nv-coldd" id="nv_coldd_nvc_detail" onclick="event.stopPropagation()"></div>
     </div>
-    <button class="btn btn-success" onclick="nvExportCalls()">Export Excel</button>
+    <div class="nv-colwrap">
+      <button class="btn btn-success" onclick="nvToggleSheetPicker(event)" title="Choose which sheets to include — Vessel Calls sheets and the exact-format China export statistics (5 sheets together) can go into one Excel workbook.">Export Excel &#9662;</button>
+      <div class="nv-coldd nv-sheetpick" id="nv_coldd_sheetpick" onclick="event.stopPropagation()"></div>
+    </div>
   </div>
   <div class="nv-noteline"><div class="nv-note" id="nvc_note"></div><span class="nv-chip" id="nvc_chip">— calls</span></div>
   <div class="nv-kpis" id="nvc_kpis"></div>
@@ -1352,7 +1368,7 @@ function nvExportTable(elId,name){
    filter note, same visible columns in the same order, dark header, frozen
    panes, autofilter, numeric formats and column widths.
    ========================================================================== */
-function nvStylesXml(){
+function nvStyleParts(){
   const f=[
     '<font><sz val="10"/><color rgb="FF334155"/><name val="Calibri"/></font>',
     '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
@@ -1400,6 +1416,10 @@ function nvStylesXml(){
     mk(5,4,1,'right',164,0), // 18 amber zebra
     mk(6,4,1,'right',164,0)  // 19 green zebra
   ];
+  return {f:f, fl:fl, bd:bd, xf:xf};
+}
+function nvStylesXml(){
+  const p=nvStyleParts(), f=p.f, fl=p.fl, bd=p.bd, xf=p.xf;
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
     +'<numFmts count="2"><numFmt numFmtId="164" formatCode="0.0"/><numFmt numFmtId="165" formatCode="#,##0"/></numFmts>'
@@ -1420,7 +1440,8 @@ function nvPlain(c,v,r){
     .replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&mdash;/g,'—').replace(/&nbsp;/g,' ')
     .trim();
 }
-function nvSheetXml(s){
+function nvSheetXml(s,styleBase){
+  const base=styleBase||0, sc=(ref,v,st)=>xlsxStrCell(ref,v,st+base), nc=(ref,v,st)=>xlsxNumCell(ref,v,st+base);
   const cols=s.cols||[], rows=s.rows||[], n=cols.length, last=xlsxCol(n), lastRow=rows.length+3;
   const widths=cols.map(c=>{
     let w=c.w||String(c.label||'').length+3;
@@ -1435,9 +1456,9 @@ function nvSheetXml(s){
     +'<sheetFormatPr defaultRowHeight="15"/>'
     +'<cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>'
     +'<sheetData>'
-    +'<row r="1" ht="23" customHeight="1">'+xlsxStrCell('A1',s.title||'',6)+'</row>'
-    +'<row r="2" ht="18" customHeight="1">'+xlsxStrCell('A2',s.note||'',7)+'</row>'
-    +'<row r="3" ht="24" customHeight="1">'+cols.map((c,i)=>xlsxStrCell(xlsxCol(i+1)+'3',c.label,1)).join('')+'</row>';
+    +'<row r="1" ht="23" customHeight="1">'+sc('A1',s.title||'',6)+'</row>'
+    +'<row r="2" ht="18" customHeight="1">'+sc('A2',s.note||'',7)+'</row>'
+    +'<row r="3" ht="24" customHeight="1">'+cols.map((c,i)=>sc(xlsxCol(i+1)+'3',c.label,1)).join('')+'</row>';
   rows.forEach((r,i)=>{
     const rr=i+4, z=i%2===1;
     let body='';
@@ -1451,11 +1472,11 @@ function nvSheetXml(s){
           const v=Number(raw);
           st=(v>24?(z?17:14):(v>6?(z?18:15):(z?19:16)));
         }
-        body+=xlsxNumCell(ref,Number(raw),st);
+        body+=nc(ref,Number(raw),st);
       }else{
         const v=nvPlain(c,raw,r);
         if(!v) return;
-        body+=xlsxStrCell(ref,v,z?3:2);
+        body+=sc(ref,v,z?3:2);
       }
     });
     x+='<row r="'+rr+'">'+body+'</row>';
@@ -1955,15 +1976,91 @@ function nvRenderCalls(){
   const chip=document.getElementById('nvc_chip');
   if(chip) chip.textContent=rows.length.toLocaleString('en-US')+' calls · '+byVessel.length+' vessels';
 }
-function nvExportCalls(){
-  nvExportSheets([
-    {id:'nvc_byvessel',name:'Calls by Vessel',title:'Terminal Calls by Vessel',pfx:'nvc'},
-    {id:'nvc_byport',name:'Calls by Terminal',title:'Calls by Terminal',pfx:'nvc'},
-    {id:'nvc_bylane',name:'Calls by Lane',title:'Calls by Lane',pfx:'nvc'},
-    {id:'nvc_byregion',name:'Calls by Region',title:'Calls by Region',pfx:'nvc'},
-    {id:'nvc_detail',name:'Call Detail',title:'Call Detail',pfx:'nvc'}
-  ],'Vessel_Calls');
+/* Vessel Calls export: pick the sheets you need.  The 5 exact-format China
+   export sheets are one selectable group and are written consecutively. */
+const VC_SHEET_DEFS=[
+  {id:'nvc_byvessel',name:'Calls by Vessel',title:'Terminal Calls by Vessel',pfx:'nvc'},
+  {id:'nvc_byport',name:'Calls by Terminal',title:'Calls by Terminal',pfx:'nvc'},
+  {id:'nvc_bylane',name:'Calls by Lane',title:'Calls by Lane',pfx:'nvc'},
+  {id:'nvc_byregion',name:'Calls by Region',title:'Calls by Region',pfx:'nvc'},
+  {id:'nvc_detail',name:'Call Detail',title:'Call Detail',pfx:'nvc'}
+];
+const VC_SHEETPICK_KEY='nv_calls_sheetpick_v1';
+const VC_SHEETPICK_DEFAULT={nvc_byvessel:1,nvc_byport:1,nvc_bylane:1,nvc_byregion:1,nvc_detail:1,china_export:1};
+function nvSheetPick(){
+  try{ const s=JSON.parse(localStorage.getItem(VC_SHEETPICK_KEY)); if(s&&typeof s==='object') return s; }catch(e){}
+  return Object.assign({},VC_SHEETPICK_DEFAULT);
 }
+function nvSheetPickSave(s){ try{ localStorage.setItem(VC_SHEETPICK_KEY,JSON.stringify(s)); }catch(e){} }
+function nvToggleSheetPicker(e){
+  e.stopPropagation();
+  const dd=document.getElementById('nv_coldd_sheetpick'); if(!dd) return;
+  const open=dd.classList.contains('open');
+  document.querySelectorAll('.nv-coldd.open,.nv-msdd.open').forEach(d=>d.classList.remove('open'));
+  if(!open){ nvBuildSheetPicker(); dd.classList.add('open'); }
+}
+function nvBuildSheetPicker(){
+  const dd=document.getElementById('nv_coldd_sheetpick'); if(!dd) return;
+  const s=nvSheetPick();
+  const grp=(label,key)=>'<div class="nv-colgroup"><b>'+label+'</b><span class="lk" onclick="nvSheetPickGroup(\''+key+'\',true)">All</span>'
+    +'<span class="lk" onclick="nvSheetPickGroup(\''+key+'\',false)">None</span></div>';
+  const item=(k,label)=>'<label class="nv-colitem"><input type="checkbox" data-vcsheet="'+k+'"'+(s[k]?' checked':'')
+    +' onchange="nvSheetPickChanged()" /><span>'+label+'</span></label>';
+  let h='<div class="nv-colgroup" style="border:none">Select sheets to export</div>';
+  h+=grp('Vessel Calls','vc');
+  VC_SHEET_DEFS.forEach(d=>{ h+=item(d.id,d.name); });
+  h+=grp('中国出口航次统计 / China Export','ce');
+  h+='<div class="nv-sheetsub">汇总 · CUL 航次明细 · Partner 航次明细 · 起运港与流向 · 口径说明 (5 sheets)</div>';
+  h+=item('china_export','中国出口航次统计（按当前 Month / Scope）');
+  h+='<div class="nv-sheetfoot"><button onclick="nvSheetPickSetAll(true)">All</button><button onclick="nvSheetPickSetAll(false)">None</button>'
+    +'<button class="go" id="nv_sheetpick_go" onclick="nvExportCallsPicked()">Export</button></div>';
+  dd.innerHTML=h;
+  nvSheetPickUpdateCount();
+}
+function nvSheetPickChanged(){
+  const s=nvSheetPick();
+  document.querySelectorAll('#nv_coldd_sheetpick input[data-vcsheet]').forEach(el=>{ s[el.getAttribute('data-vcsheet')]=el.checked?1:0; });
+  nvSheetPickSave(s); nvSheetPickUpdateCount();
+}
+function nvSheetPickUpdateCount(){
+  const s=nvSheetPick(), n=VC_SHEET_DEFS.filter(d=>s[d.id]).length+(s.china_export?5:0);
+  const b=document.getElementById('nv_sheetpick_go'); if(b) b.textContent='Export '+n+' sheets';
+}
+function nvSheetPickGroup(k,on){
+  const s=nvSheetPick();
+  VC_SHEET_DEFS.forEach(d=>{ if(k==='vc') s[d.id]=on?1:0; });
+  if(k==='ce') s.china_export=on?1:0;
+  nvSheetPickSave(s); nvBuildSheetPicker();
+}
+function nvSheetPickSetAll(on){
+  const s={}; VC_SHEET_DEFS.forEach(d=>{ s[d.id]=on?1:0; }); s.china_export=on?1:0;
+  nvSheetPickSave(s); nvBuildSheetPicker();
+}
+function nvExportCallsPicked(){
+  const s=nvSheetPick(), parts=[];
+  VC_SHEET_DEFS.forEach(d=>{
+    if(!s[d.id]) return;
+    const t=NV.tables[d.id], cols=t?nvVisibleCols(d.id):[];
+    if(!cols.length) return;
+    // +1 because xf[0] in the combined style table is the CEX default style
+    parts.push({name:d.name,xml:nvSheetXml({name:d.name,title:d.title,note:d.note||nvMeta(d.pfx||'nvc'),cols:cols,rows:t?t.sorted:[]},1)});
+  });
+  if(s.china_export){
+    const mEl=document.getElementById('ce_month'), sEl=document.getElementById('ce_scope');
+    const month=(mEl&&mEl.value)||ceDefaultMonth(), includeO=!!(sEl&&sEl.value==='include');
+    CEX_BASE=cexBaseOffset();
+    try{
+      const built=ceBuildSheets(month,includeO,false);
+      if(built) built.sheets.forEach(sh=>parts.push({name:sh.name,xml:cexSheetXml(sh)}));
+      else alert('No China export voyages in the selected month / scope — that group was skipped.');
+    }finally{ CEX_BASE=0; }
+  }
+  if(!parts.length){ alert('No sheets selected to export'); return; }
+  nvWriteWorkbookParts(parts,'Vessel_Calls_'+nvDateStr(new Date()).replace(/-/g,'')+'.xlsx');
+  const dd=document.getElementById('nv_coldd_sheetpick'); if(dd) dd.classList.remove('open');
+}
+/* kept for callers that still want the fixed 5-sheet Vessel Calls workbook */
+function nvExportCalls(){ nvExportCallsPicked(); }
 
 /* ======================= 3b. China export voyages =======================
    Ported from china-export-stats/scripts/build_month.py so the web page and
@@ -2271,8 +2368,7 @@ const CEX={
   DEF:0, TITLE:1, SUB:2, HDR:3, CTR:4, LEFT:5, CTR_Z:6, LEFT_Z:7,
   TOTAL:8, NOTE:9, RULE_KEY:10, RULE_VAL:11, SECTION:12, WHITE9:13
 };
-function cexStylesXml(){
-  const f=CEX_FONTS, fl=CEX_FILLS, bd=CEX_BORDERS;
+function cexStyleParts(){
   const mk=(font,fill,border,al,wrap)=>'<xf numFmtId="0" fontId="'+font+'" fillId="'+fill+'" borderId="'+border+'"'
     +(al?' applyAlignment="1"':'')+' pivotButton="0" quotePrefix="0" xfId="0"'
     +(al?('><alignment horizontal="'+al+'" vertical="center"'+(wrap?' wrapText="1"':'')+'/></xf>'):'/>');
@@ -2292,6 +2388,10 @@ function cexStylesXml(){
     mk(7,0,0,null),                 // 12 section title 10pt navy bold
     mk(5,0,1,'left')                // 13 white 9pt on blue (total note cell)
   ];
+  return {f:CEX_FONTS, fl:CEX_FILLS, bd:CEX_BORDERS, xf:xf};
+}
+function cexStylesXml(){
+  const p=cexStyleParts(), f=p.f, fl=p.fl, bd=p.bd, xf=p.xf;
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
     +'<numFmts count="0"/>'
@@ -2304,8 +2404,81 @@ function cexStylesXml(){
     +'<tableStyles count="0" defaultTableStyle="TableStyleMedium9" defaultPivotStyle="PivotStyleLight16"/>'
     +'</styleSheet>';
 }
-function cexStr(ref,val,s){ return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t>'+xlsxEsc(val)+'</t></is></c>'; }
-function cexNum(ref,val,s){ return '<c r="'+ref+'" s="'+s+'" t="n"><v>'+val+'</v></c>'; }
+/* CEX_BASE shifts the exact-format styles when these sheets are embedded in a
+   combined workbook (Vessel Calls export).  Standalone exports keep it at 0. */
+let CEX_BASE=0;
+function cexBaseOffset(){ return nvStyleParts().xf.length; }
+/* One style table for a workbook that mixes Vessel Calls (NV) sheets with the
+   exact-format China-export sheets: NV definitions first, CEX appended with
+   their font / fill / border / xf references shifted by the NV counts. */
+function nvCombinedStylesXml(){
+  const n=nvStyleParts(), c=cexStyleParts();
+  const dF=c.f.length, dFl=c.fl.length, dBd=c.bd.length;
+  const shiftNV=x=>x
+    .replace(/fontId="(\d+)"/g,(m,d)=>'fontId="'+(+d+dF)+'"')
+    .replace(/fillId="(\d+)"/g,(m,d)=>'fillId="'+(+d+dFl)+'"')
+    .replace(/borderId="(\d+)"/g,(m,d)=>'borderId="'+(+d+dBd)+'"');
+  // xf[0] must be the CEX default style (and font/fill/border 0 must be CEX's):
+  // merged-cell non-anchor cells inherit the workbook default style.  NV
+  // definitions follow, so NV sheets use style ids +1, while CEX styles 1..13
+  // stay at id = style + 20 (CEX_BASE).
+  const f=c.f.concat(n.f), fl=c.fl.concat(n.fl), bd=c.bd.concat(n.bd);
+  const xf=[c.xf[0]].concat(n.xf.map(shiftNV), c.xf.slice(1));
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<numFmts count="2"><numFmt numFmtId="164" formatCode="0.0"/><numFmt numFmtId="165" formatCode="#,##0"/></numFmts>'
+    +'<fonts count="'+f.length+'">'+f.join('')+'</fonts>'
+    +'<fills count="'+fl.length+'">'+fl.join('')+'</fills>'
+    +'<borders count="'+bd.length+'">'+bd.join('')+'</borders>'
+    +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    +'<cellXfs count="'+xf.length+'">'+xf.join('')+'</cellXfs>'
+    +'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+}
+/* Generic no-dependency writer for an array of already-rendered worksheet XML
+   parts, used by the Vessel Calls sheet picker. */
+function nvWriteWorkbookParts(parts,filename){
+  if(!parts||!parts.length){ alert('No data to export'); return; }
+  const enc=new TextEncoder();
+  const names=parts.map((p,i)=>nvSheetName(p.name,i+1));
+  const used={};
+  names.forEach((n,i)=>{ if(used[n]) names[i]=n.slice(0,27)+'_'+(i+1); used[names[i]]=1; });
+  const wbXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    +'<sheets>'+names.map((n,i)=>'<sheet name="'+xlsxEsc(n)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>';
+  let relItems='';
+  parts.forEach((p,i)=>{ relItems+='<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'; });
+  relItems+='<Relationship Id="rId'+(parts.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+  const wbRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+relItems+'</Relationships>';
+  const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    +'<Default Extension="xml" ContentType="application/xml"/>'
+    +'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    +parts.map((p,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')
+    +'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    +'</Types>';
+  const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    +'</Relationships>';
+  const files=[
+    {name:'[Content_Types].xml',data:enc.encode(ct)},
+    {name:'_rels/.rels',data:enc.encode(rootRels)},
+    {name:'xl/workbook.xml',data:enc.encode(wbXml)},
+    {name:'xl/_rels/workbook.xml.rels',data:enc.encode(wbRels)},
+    {name:'xl/styles.xml',data:enc.encode(nvCombinedStylesXml())}
+  ];
+  parts.forEach((p,i)=>files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:enc.encode(p.xml)}));
+  const blob=new Blob([xlsxZip(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=filename;
+  if(document.body) document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ try{ URL.revokeObjectURL(a.href); }catch(e){} if(a.parentNode) a.parentNode.removeChild(a); },1200);
+}
+function cexStr(ref,val,s){ return '<c r="'+ref+'" s="'+(s+CEX_BASE)+'" t="inlineStr"><is><t>'+xlsxEsc(val)+'</t></is></c>'; }
+function cexNum(ref,val,s){ return '<c r="'+ref+'" s="'+(s+CEX_BASE)+'" t="n"><v>'+val+'</v></c>'; }
 function cexSheetXml(sh){
   const cols=sh.cols||[], rows=sh.rows||[], n=cols.length, last=xlsxCol(n), lr=sh.lastRow;
   let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -2361,12 +2534,9 @@ function cexWorkbook(sheets,filename){
   a.click();
   setTimeout(function(){ try{ URL.revokeObjectURL(a.href); }catch(e){} if(a.parentNode) a.parentNode.removeChild(a); },1200);
 }
-function ceExportExcel(){
-  const mEl=document.getElementById('ce_month'), sEl=document.getElementById('ce_scope');
-  if(!mEl||!sEl) return;
-  const month=mEl.value||ceDefaultMonth(), includeO=sEl.value==='include';
-  const D=ceGetData(month,includeO,false), S=D.summary;
-  if(!D.detail.length){ alert('No voyages in this month / scope'); return; }
+function ceBuildSheets(month,includeO,force){
+  const D=ceGetData(month,includeO,force===true), S=D.summary;
+  if(!D.detail.length) return null;
   const scope=S.exclude_o?'已剔除 Service Type O 航线':'含全部航线';
   // Build the exact-format workbook (mirrors mk_month_xlsx.py) from the same D / S.
   const cnMonth=month.slice(0,4)+' 年 '+parseInt(month.slice(5,7),10)+' 月';
@@ -2407,7 +2577,7 @@ function ceExportExcel(){
   s1rows.push('<row r="'+totRow+'">'
     +cexStr('A'+totRow,'合计',CEX.TOTAL)
     +cexStr('B'+totRow,totVals[1],CEX.TOTAL)
-    +'<c r="C'+totRow+'" s="'+CEX.TOTAL+'" t="n"></c>'
+    +'<c r="C'+totRow+'" s="'+(CEX.TOTAL+CEX_BASE)+'" t="n"></c>'
     +totVals.slice(3).map((v,j)=>cexNum(xlsxCol(j+4)+totRow,v,CEX.TOTAL)).join('')+'</row>');
   let note='';
   if(S.exclude_o) note+='① 已剔除 Service Type O 航线，本月因此减少 '+S.dropped_by_o+' 个出口航次（剔除前 '+S.before_o+' → 剔除后 '+S.records+'），明细见「口径说明」。';
@@ -2508,8 +2678,15 @@ function ceExportExcel(){
   }
   const sheet5={name:'口径说明',cols:ruleCols,lastRow:r5-1,rows:rrows,merges:ruleMerges};
 
-  cexWorkbook([sheet1,detailSheet('CUL 航次明细','CUL'),detailSheet('Partner 航次明细','Partner'),sheet4,sheet5],
-    month+'_中国出口航次统计'+(S.exclude_o?'_剔O':'')+'.xlsx');
+  return {sheets:[sheet1,detailSheet('CUL 航次明细','CUL'),detailSheet('Partner 航次明细','Partner'),sheet4,sheet5],
+    month:month, S:S};
+}
+function ceExportExcel(){
+  const mEl=document.getElementById('ce_month'), sEl=document.getElementById('ce_scope');
+  if(!mEl||!sEl) return;
+  const built=ceBuildSheets(mEl.value||ceDefaultMonth(), sEl.value==='include', false);
+  if(!built){ alert('No voyages in this month / scope'); return; }
+  cexWorkbook(built.sheets, built.month+'_中国出口航次统计'+(built.S.exclude_o?'_剔O':'')+'.xlsx');
 }
 
 /* ======================= 4. Productivity ======================= */
