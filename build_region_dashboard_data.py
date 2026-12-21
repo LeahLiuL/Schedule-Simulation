@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Build the Marine Region Performance dashboard data.
+
+Source of truth (no synthetic values):
+  - 2026 YTD: TODAY_DATA embedded in cul_daily_movement.html
+  - 2019-2025: history_YYYY.json published alongside that page
+
+Definitions are ported 1:1 from the source page:
+  - date basis: ETA (etaRaw)
+  - port normalization: normalizePort()
+  - BOA: wait <= 12h at CNSHA / CNNGB, <= 6h at all other ports
+  - bunker-only calls: included (source page default remarkMode = null)
+  - region: TODAY_DATA.portRegionMap (legacy aliases added explicitly below)
+"""
+import datetime
+import json
+import os
+import re
+import urllib.request
+from collections import defaultdict
+
+DM_URL = "https://leahliul.github.io/Claw-Report/cul_daily_movement.html"
+HIST_URL = "https://leahliul.github.io/Claw-Report/history_{year}.json?v=20261217"
+OUT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "region_dashboard_data.json")
+HIST_YEARS = range(2019, 2026)
+CURRENT_YEAR = 2026
+
+# Legacy port aliases that exist in the history files but not in the current
+# portRegionMap. They are mapped by UN/LOCODE prefix / explicit remark evidence
+# into the SAME region taxonomy; anything still unresolved stays "Unknown".
+LEGACY_REGION = {
+    "HKHKM": "China HK & TW", "HKG": "China HK & TW",
+    "CNHUM": "China Mainland", "CNSKU": "China Mainland",
+    "CNWNZ": "China Mainland", "CNFUZ": "China Mainland",
+    "CNQZH": "China Mainland", "CNZUH": "China Mainland",
+    "KRKAN": "Intra Asia", "OMDQM": "Intra Asia",
+    "AEFUJ": "Intra Asia", "AESHJ": "Intra Asia",
+    "EGEDK": "Intra Asia", "PHMNS": "Intra Asia",
+}
+
+COUNTRY_BY_PREFIX = {
+    "CN": "China (Mainland)", "TW": "Taiwan, China", "HK": "Hong Kong, China",
+    "TH": "Thailand", "VN": "Vietnam", "SA": "Saudi Arabia", "EG": "Egypt",
+    "MY": "Malaysia", "IN": "India", "AE": "United Arab Emirates",
+    "TR": "Turkey", "SG": "Singapore", "SD": "Sudan", "DJ": "Djibouti",
+    "US": "United States", "YE": "Yemen", "PK": "Pakistan",
+    "NL": "Netherlands", "DE": "Germany", "PH": "Philippines",
+    "BE": "Belgium", "GB": "United Kingdom", "OM": "Oman",
+    "DZ": "Algeria", "IL": "Israel", "KR": "South Korea",
+    "LY": "Libya", "MA": "Morocco", "JO": "Jordan", "QA": "Qatar",
+    "KH": "Cambodia", "GR": "Greece", "ES": "Spain", "TN": "Tunisia",
+}
+
+REGION_ORDER = [
+    "China Mainland", "China HK & TW", "Intra Asia", "Europe",
+    "ME", "MD", "AF", "US", "Unknown",
+]
+
+
+def fetch_bytes(url):
+    with urllib.request.urlopen(url, timeout=90) as resp:
+        return resp.read()
+
+
+def normalize_port(p):
+    if not p:
+        return ""
+    s = str(p).strip()
+    s = re.sub(r"\s*[\(\（][^)\）]*[\)\）]", "", s)
+    s = re.sub(r"\s*-\s*[A-Za-z0-9]+$", "", s)
+    s = re.sub(r"\s*anchorage", "", s, flags=re.I)
+    s = re.sub(r"\s*anchoage", "", s, flags=re.I)
+    s = re.sub(r"\s*\d+st\s*CALL", "", s, flags=re.I)
+    s = re.sub(r"\s*\d+nd\s*CALL", "", s, flags=re.I)
+    if re.search(r"CJK.*NGB", s, re.I):
+        s = "CNNGB"
+    if s == "CNNSA":
+        s = "CNNAS"
+    if s == "JED":
+        s = "SAJED"
+    if s == "CNCJK":
+        return ""
+    return s.strip()
+
+
+def is_bunker_only(s):
+    t = re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
+    if not t:
+        return False
+    if re.match(r"^onlybunker|^bunkeronly", t):
+        return True
+    if re.search(r"\bonly (?:for )?(?:\S+ ){0,3}bunker", t):
+        return True
+    if re.search(r"\bbunker\w*(?: \w+)? only\b", t):
+        return True
+    return False
+
+
+def parse_wait(value):
+    try:
+        return float(str(value).strip()) if str(value).strip() else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def bucket_keys(d):
+    iso_y, iso_w, _ = d.isocalendar()
+    return {
+        "week": f"{iso_y}-W{iso_w:02d}",
+        "month": f"{d.year}-{d.month:02d}",
+        "year": str(d.year),
+    }
+
+
+def add_call(store, scope, gran, key, wait, boa, over):
+    series = store[scope][gran]
+    if key not in series:
+        series[key] = [0, 0, 0, 0.0]  # calls, boa, over, wait_sum
+    rec = series[key]
+    rec[0] += 1
+    rec[1] += 1 if boa else 0
+    rec[2] += 1 if over else 0
+    rec[3] += wait
+
+
+def main():
+    html = fetch_bytes(DM_URL).decode("utf-8")
+    match = re.search(r"const TODAY_DATA = (\{.*?\});\s*\n", html, re.S)
+    if not match:
+        raise RuntimeError("TODAY_DATA not found in cul_daily_movement.html")
+    today = json.loads(match.group(1))
+
+    datasets = {str(CURRENT_YEAR): today}
+    history_meta = {}
+    for year in HIST_YEARS:
+        data = json.loads(fetch_bytes(HIST_URL.format(year=year)).decode("utf-8"))
+        datasets[str(year)] = data
+        history_meta[str(year)] = {
+            "generatedAt": data.get("generatedAt", ""),
+            "sourceNote": data.get("sourceNote", ""),
+        }
+
+    region_map = dict(today.get("portRegionMap") or {})
+    region_map.update(LEGACY_REGION)
+
+    # scope -> granularity -> period -> [calls, boa, over, wait_sum]
+    store = defaultdict(lambda: {g: {} for g in ("week", "month", "year")})
+    coverage = {}
+    unknown_ports = defaultdict(int)
+    bunker_only_calls = 0
+    cutoff = today.get("date", "")
+
+    for year, data in datasets.items():
+        n = 0
+        for row in data.get("fullSchedule", []):
+            port = normalize_port(row.get("port"))
+            if not port:
+                continue
+            era = str(row.get("etaRaw") or "")
+            if len(era) < 10:
+                continue
+            # Keep the file consistent with "YYYY YTD": exclude future ETAs
+            # that are present in the rolling 2026 schedule extract.
+            if year == str(CURRENT_YEAR) and cutoff and era > cutoff:
+                continue
+            try:
+                d = datetime.date.fromisoformat(era[:10])
+            except ValueError:
+                continue
+
+            region = region_map.get(port, "Unknown")
+            if region == "Unknown":
+                unknown_ports[port] += 1
+            country = COUNTRY_BY_PREFIX.get(port[:2].upper(), "Unspecified")
+            wait = parse_wait(row.get("wait"))
+            threshold = 12 if port in ("CNSHA", "CNNGB") else 6
+            boa = wait <= threshold
+            over = wait > threshold
+            if is_bunker_only(row.get("remark")) or is_bunker_only(row.get("voy")):
+                bunker_only_calls += 1
+
+            keys = bucket_keys(d)
+            scopes = [
+                "overall",
+                "region:" + region,
+                "country:" + region + "|" + country,
+            ]
+            for scope in scopes:
+                for gran, key in keys.items():
+                    add_call(store, scope, gran, key, wait, boa, over)
+            n += 1
+        coverage[year] = n
+
+    series = {}
+    for scope, by_gran in store.items():
+        series[scope] = {}
+        for gran, periods in by_gran.items():
+            series[scope][gran] = [
+                [key, vals[0], vals[1], vals[2], round(vals[3], 2)]
+                for key, vals in sorted(periods.items())
+            ]
+
+    regions_seen = sorted(
+        {k.split(":", 1)[1] for k in store if k.startswith("region:")},
+        key=lambda r: (REGION_ORDER.index(r) if r in REGION_ORDER else 99, r),
+    )
+    countries = sorted({k.split(":", 1)[1] for k in store if k.startswith("country:")})
+
+    payload = {
+        "meta": {
+            "generatedAt": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "sourceDate": today.get("date", ""),
+            "sourceGeneratedAt": today.get("generatedAt", ""),
+            "history": history_meta,
+            "coverage": coverage,
+            "totalCalls": sum(coverage.values()),
+            "bunkerOnlyCallsIncluded": bunker_only_calls,
+            "unmappedCalls": sum(unknown_ports.values()),
+            "unmappedPorts": dict(sorted(unknown_ports.items(), key=lambda kv: -kv[1])),
+            "regions": regions_seen,
+            "countries": countries,
+            "definitions": {
+                "dateBasis": "ETA (etaRaw)",
+                "boaThreshold": "wait <= 12h at CNSHA/CNNGB; <= 6h elsewhere",
+                "avgWait": "sum(wait) / calls, hours; blank wait = 0",
+                "period": "ISO week (Mon-Sun), calendar month, calendar year",
+                "remark": "source page default: all remark categories included",
+                "scope": "2019-2025 full calendar years; 2026 through " + cutoff,
+            },
+        },
+        "series": series,
+    }
+
+    with open(OUT_PATH, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+    print("WROTE", OUT_PATH)
+    print("calls by year:", coverage)
+    print("regions:", regions_seen)
+    print("countries:", len(countries), "unknown ports:", dict(sorted(unknown_ports.items(), key=lambda kv: -kv[1])[:8]))
+    print("bunker-only included:", bunker_only_calls)
+
+
+if __name__ == "__main__":
+    main()
