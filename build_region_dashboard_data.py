@@ -112,10 +112,11 @@ def bucket_keys(d):
     }
 
 
-def add_call(store, scope, gran, key, wait, boa, over):
+def add_call(store, scope, gran, key, calendar_year, wait, boa, over):
     series = store[scope][gran]
     if key not in series:
-        series[key] = [0, 0, 0, 0.0]  # calls, boa, over, wait_sum
+        # calls, boa, over, wait_sum, calendar year (ISO week keys can cross years)
+        series[key] = [0, 0, 0, 0.0, calendar_year]
     rec = series[key]
     rec[0] += 1
     rec[1] += 1 if boa else 0
@@ -187,7 +188,7 @@ def main():
             ]
             for scope in scopes:
                 for gran, key in keys.items():
-                    add_call(store, scope, gran, key, wait, boa, over)
+                    add_call(store, scope, gran, key, d.year, wait, boa, over)
             n += 1
         coverage[year] = n
 
@@ -196,7 +197,7 @@ def main():
         series[scope] = {}
         for gran, periods in by_gran.items():
             series[scope][gran] = [
-                [key, vals[0], vals[1], vals[2], round(vals[3], 2)]
+                [key, vals[0], vals[1], vals[2], round(vals[3], 2), vals[4]]
                 for key, vals in sorted(periods.items())
             ]
 
@@ -209,6 +210,7 @@ def main():
     payload = {
         "meta": {
             "generatedAt": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "defaultYear": str(CURRENT_YEAR),
             "sourceDate": today.get("date", ""),
             "sourceGeneratedAt": today.get("generatedAt", ""),
             "history": history_meta,

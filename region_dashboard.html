@@ -102,6 +102,10 @@
           <button data-g="month" class="on">Monthly</button>
           <button data-g="year">Yearly</button>
         </div>
+        <label class="ctl" for="fromYear">Year from</label>
+        <select id="fromYear"></select>
+        <label class="ctl" for="toYear">to</label>
+        <select id="toYear"></select>
         <label class="ctl" for="regionSel">Region</label>
         <select id="regionSel"><option value="">All regions</option></select>
         <label class="ctl" for="countrySel">Country</label>
@@ -109,9 +113,9 @@
         <label class="ctl" for="rangeSel">Window</label>
         <select id="rangeSel">
           <option value="8">Last 8 periods</option>
-          <option value="12" selected>Last 12 periods</option>
+          <option value="12">Last 12 periods</option>
           <option value="26">Last 26 periods</option>
-          <option value="all">All periods</option>
+          <option value="all" selected>All periods</option>
         </select>
         <span class="scope-note" id="scopeNote"></span>
       </div>
@@ -177,7 +181,7 @@
 
 <script>
 const $ = (s) => document.querySelector(s);
-let DATA = null, state = {gran:'month', region:'', country:'', range:12, metric:'rate'};
+let DATA = null, state = {gran:'month', region:'', country:'', range:'all', metric:'rate'};
 let trendChart = null, callsChart = null, compareChart = null;
 
 function fmtInt(n){ return Math.round(n).toLocaleString('en-US'); }
@@ -195,7 +199,10 @@ function scopeOf(){
   return 'overall';
 }
 function seriesOf(scope, gran){
-  return (DATA.series[scope] && DATA.series[scope][gran]) || [];
+  const arr=(DATA.series[scope] && DATA.series[scope][gran]) || [];
+  const yf=Number($('#fromYear').value), yt=Number($('#toYear').value);
+  if(!yf || !yt) return arr;
+  return arr.filter(r=>r[5]>=yf && r[5]<=yt);
 }
 function windowed(arr){
   if(state.range==='all') return arr;
@@ -230,20 +237,21 @@ function currentPeriodKey(){
 function renderKpis(){
   const s=windowed(seriesOf(scopeOf(), state.gran));
   if(!s.length){ $('#kpis').innerHTML=''; return; }
+  const win=aggregate(s);                       // follows all filters below
   let idx=s.length-1;
   const partial=(state.gran!=='year' && s[idx][0]===currentPeriodKey() && s.length>1);
   if(partial) idx--;
-  const cur=m(s[idx]), prev=idx>0?m(s[idx-1]):null;
-  const all=aggregate(s);
-  const periodLabel=partial?'Last complete period · '+(s[s.length-1][0]+' shown in charts'):'';
+  const latest=m(s[idx]);
+  const latestLabel=(partial?'Last complete period: ':'Latest period: ')+s[idx][0];
   const cards=[
-    {label:'Port calls', value:fmtInt(cur.calls), meta:(periodLabel?periodLabel+' · ':'')+fmtInt(all.calls)+' in window', cls:''},
-    {label:'BOA rate', value:fmt1(cur.rate)+'%',
-     meta:prev?deltaHtml(cur.rate,prev.rate,' pp',true):'no prior period', cls:'good'},
-    {label:'Avg waiting time', value:fmt1(cur.avg)+' h',
-     meta:prev?deltaHtml(cur.avg,prev.avg,' h',false):'no prior period', cls:'warn'},
-    {label:'Over-threshold calls', value:fmtInt(cur.over),
-     meta:prev?deltaHtml(cur.over,prev.over,'',false):'no prior period', cls:''}
+    {label:'Port calls', value:fmtInt(win.calls),
+     meta:latestLabel+' '+fmtInt(latest.calls), cls:''},
+    {label:'BOA rate', value:fmt1(win.rate)+'%',
+     meta:latestLabel+' '+fmt1(latest.rate)+'%', cls:'good'},
+    {label:'Avg waiting time', value:fmt1(win.avg)+' h',
+     meta:latestLabel+' '+fmt1(latest.avg)+' h', cls:'warn'},
+    {label:'Over-threshold calls', value:fmtInt(win.over),
+     meta:latestLabel+' '+fmtInt(latest.over), cls:''}
   ];
   $('#kpis').innerHTML=cards.map(c=>
     '<div class="panel kpi '+c.cls+'"><div class="bar"></div>'+
@@ -345,8 +353,11 @@ function syncSelects(){
     o.value=c; o.textContent=c; cs.appendChild(o);
   });
   cs.disabled=!state.region; cs.value=state.country;
+  const yf=$('#fromYear').value, yt=$('#toYear').value;
+  const yr=yf===yt?yf:(yf+'–'+yt);
   $('#scopeNote').textContent='Scope: '+(state.region?(state.region+(state.country?' / '+state.country:'')):'All regions')+
-    '  ·  '+state.gran+'ly  ·  '+sLabel();
+    '  ·  '+yr+'  ·  '+state.gran+'ly  ·  '+sLabel();
+  $('#coverage').textContent=fmtInt(aggregate(seriesOf(scopeOf(),state.gran)).calls)+' calls  ·  '+yr;
 }
 function sLabel(){
   const total=seriesOf(scopeOf(),state.gran).length;
@@ -389,6 +400,7 @@ function renderMeta(){
   const years=Object.keys(M.coverage).map(y=>y+': '+fmtInt(M.coverage[y])).join('  ·  ');
   $('#dataNote').innerHTML='Source: <b>cul_daily_movement.html</b> (2026) and <b>history_YYYY.json</b> (2019–2025) from the Claw-Report GitHub Pages site. '+
     'Every number is aggregated from those records; no estimates or imputed values. Coverage by ETA year &mdash; '+years+'. '+
+    'Default view is '+M.defaultYear+' YTD; use <b>Year from / to</b> to select any range. '+
     '2026 is year-to-date through '+M.sourceDate+'; the latest week/month may be incomplete.';
   const D=M.definitions;
   $('#defs').innerHTML=[
@@ -402,6 +414,20 @@ function renderMeta(){
 }
 
 function init(){
+  const years=Object.keys(DATA.meta.coverage).sort();
+  const def=DATA.meta.defaultYear||years[years.length-1];
+  ['#fromYear','#toYear'].forEach(id=>{
+    $(id).innerHTML=years.map(y=>'<option value="'+y+'">'+y+'</option>').join('');
+    $(id).value=def;
+  });
+  $('#fromYear').onchange=e=>{
+    if(Number(e.target.value)>Number($('#toYear').value)) $('#toYear').value=e.target.value;
+    renderAll();
+  };
+  $('#toYear').onchange=e=>{
+    if(Number(e.target.value)<Number($('#fromYear').value)) $('#fromYear').value=e.target.value;
+    renderAll();
+  };
   $('#granSeg').querySelectorAll('button').forEach(b=>{
     b.onclick=()=>{
       $('#granSeg').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
