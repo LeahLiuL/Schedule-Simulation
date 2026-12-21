@@ -147,6 +147,8 @@ def main():
     # scope -> granularity -> period -> [calls, boa, over, wait_sum]
     store = defaultdict(lambda: {g: {} for g in ("week", "month", "year")})
     coverage = {}
+    ports_by_year = defaultdict(set)
+    all_ports = set()
     unknown_ports = defaultdict(int)
     bunker_only_calls = 0
     cutoff = today.get("date", "")
@@ -173,6 +175,8 @@ def main():
             if region == "Unknown":
                 unknown_ports[port] += 1
             country = COUNTRY_BY_PREFIX.get(port[:2].upper(), "Unspecified")
+            ports_by_year[year].add(port)
+            all_ports.add(port)
             wait = parse_wait(row.get("wait"))
             threshold = 12 if port in ("CNSHA", "CNNGB") else 6
             boa = wait <= threshold
@@ -215,6 +219,9 @@ def main():
             "sourceGeneratedAt": today.get("generatedAt", ""),
             "history": history_meta,
             "coverage": coverage,
+            "portsByYear": {y: sorted(ports_by_year[y]) for y in sorted(ports_by_year)},
+            "portRegionMap": region_map,
+            "portCountryMap": {p: COUNTRY_BY_PREFIX.get(p[:2].upper(), "Unspecified") for p in sorted(all_ports)},
             "totalCalls": sum(coverage.values()),
             "bunkerOnlyCallsIncluded": bunker_only_calls,
             "unmappedCalls": sum(unknown_ports.values()),

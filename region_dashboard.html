@@ -31,6 +31,7 @@
   .kpi{position:relative;overflow:hidden;}
   .kpi .label{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:700;}
   .kpi .value{font-size:30px;font-weight:750;color:var(--navy-dark);margin:6px 0 2px;line-height:1.1;}
+  .kpi .value.sm{font-size:18px;line-height:1.35;}
   .kpi .meta{font-size:11px;color:var(--muted);}
   .kpi .bar{position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--navy);}
   .kpi.good .bar{background:var(--teal);} .kpi.warn .bar{background:var(--amber);}
@@ -93,6 +94,7 @@
   <div id="app" style="display:none;">
 
     <div class="row kpis" id="kpis"></div>
+    <div class="row kpis" id="coverageCards" style="margin-bottom:16px;"></div>
 
     <div class="panel">
       <div class="controls">
@@ -135,18 +137,18 @@
     </div>
 
     <div class="panel">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <h2>Country performance</h2>
+      <p class="desc">Top 12 countries by calls in the selected window. Same filters as the KPIs.</p>
+      <div class="row" style="grid-template-columns:1fr 1fr;">
         <div>
-          <h2>Region comparison</h2>
-          <p class="desc" style="margin-bottom:0;">Top 6 regions by calls in the selected window. One line per region.</p>
+          <div class="note" style="font-weight:700;color:var(--navy);margin-bottom:6px;">BOA rate by country</div>
+          <div class="chartbox" style="height:390px;"><canvas id="countryBoaChart"></canvas></div>
         </div>
-        <div class="seg" id="metricSeg">
-          <button data-m="rate" class="on">BOA rate</button>
-          <button data-m="wait">Avg wait</button>
-          <button data-m="calls">Port calls</button>
+        <div>
+          <div class="note" style="font-weight:700;color:var(--navy);margin-bottom:6px;">Average waiting time by country</div>
+          <div class="chartbox" style="height:390px;"><canvas id="countryWaitChart"></canvas></div>
         </div>
       </div>
-      <div class="chartbox" style="height:270px;margin-top:10px;"><canvas id="compareChart"></canvas></div>
     </div>
 
     <div class="row tables">
@@ -181,8 +183,8 @@
 
 <script>
 const $ = (s) => document.querySelector(s);
-let DATA = null, state = {gran:'month', region:'', country:'', range:'all', metric:'rate'};
-let trendChart = null, callsChart = null, compareChart = null;
+let DATA = null, state = {gran:'month', region:'', country:'', range:'all'};
+let trendChart = null, callsChart = null, boaCountryChart = null, waitCountryChart = null;
 
 function fmtInt(n){ return Math.round(n).toLocaleString('en-US'); }
 function fmt1(n){ return Number(n).toFixed(1); }
@@ -363,35 +365,73 @@ function sLabel(){
   const total=seriesOf(scopeOf(),state.gran).length;
   return state.range==='all'?('all '+total+' periods'):('last '+state.range+' periods');
 }
-function renderCompare(){
-  const ranked=DATA.meta.regions.map(r=>{
-    const arr=windowed(seriesOf('region:'+r,state.gran));
-    return {r, total:aggregate(arr).calls};
-  }).sort((a,b)=>b.total-a.total).slice(0,6).map(x=>x.r);
-  const first=seriesOf('region:'+(ranked[0]||''),state.gran);
-  const labels=windowed(first).map(x=>x[0]);
-  const colors=['#1F4E79','#0f9b8e','#e08b2c','#8e44ad','#c0392b','#5dade2'];
-  const metric=state.metric;
-  const datasets=ranked.map((r,i)=>{
-    const arr=windowed(seriesOf('region:'+r,state.gran));
-    const vals=arr.map(x=>{
-      const z=m(x);
-      return metric==='rate'?z.rate:(metric==='wait'?z.avg:z.calls);
-    });
-    return {label:r,data:vals,borderColor:colors[i],backgroundColor:colors[i],
-            borderWidth:2,tension:.25,pointRadius:0,pointHoverRadius:4,fill:false};
+function countryAgg(){
+  const map={};
+  DATA.meta.countries.forEach(k=>{
+    const c=k.split('|')[1];
+    if(state.region && !k.startsWith(state.region+'|')) return;
+    if(state.country && c!==state.country) return;
+    const arr=windowed(seriesOf('country:'+k,state.gran));
+    if(!arr.length) return;
+    const x=aggregate(arr);
+    if(!map[c]) map[c]={country:c,calls:0,boa:0,over:0,wait:0};
+    map[c].calls+=x.calls; map[c].boa+=x.boa; map[c].over+=x.over; map[c].wait+=x.wait;
   });
-  if(compareChart) compareChart.destroy();
-  const yTitle=metric==='rate'?'BOA rate (%)':(metric==='wait'?'Avg wait (h)':'Calls');
-  compareChart=new Chart($('#compareChart'),{type:'line',data:{labels,datasets},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-      plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}},
-        tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmt1(c.parsed.y)+(metric==='calls'?'':' '+(metric==='rate'?'%':'h'))}}},
-      scales:{x:{grid:{display:false},ticks:{font:{size:10},maxRotation:45,minRotation:0}},
-        y:{beginAtZero:metric!=='rate',min:metric==='rate'?0:undefined,max:metric==='rate'?100:undefined,
-           title:{display:true,text:yTitle,font:{size:10}},ticks:{font:{size:10}}}}}});
+  return Object.keys(map).map(c=>{
+    const x=map[c];
+    return {country:c,calls:x.calls,rate:x.calls?x.boa/x.calls*100:0,
+            avg:x.calls?x.wait/x.calls:0,over:x.over};
+  }).sort((a,b)=>b.calls-a.calls);
 }
-function renderAll(){ renderKpis(); renderCharts(); renderCompare(); renderTables(); syncSelects(); }
+function portsServed(){
+  const yf=Number($('#fromYear').value), yt=Number($('#toYear').value);
+  let list=[];
+  for(let y=yf;y<=yt;y++) list=list.concat(DATA.meta.portsByYear[String(y)]||[]);
+  list=[...new Set(list)];
+  if(state.region) list=list.filter(p=>(DATA.meta.portRegionMap[p]||'Unknown')===state.region);
+  if(state.country) list=list.filter(p=>(DATA.meta.portCountryMap[p]||'Unspecified')===state.country);
+  return list.length;
+}
+function renderCoverage(){
+  const ca=countryAgg().filter(x=>x.calls>0);
+  const served=ca.length;
+  const total=ca.reduce((s,x)=>s+x.calls,0);
+  const top=ca[0];
+  const cards=[
+    {label:'Countries served',value:fmtInt(served),meta:'with calls in selected range',cls:'good'},
+    {label:'Ports served',value:fmtInt(portsServed()),meta:'unique ports in selected years',cls:''},
+    {label:'Calls per country',value:served?fmt1(total/served):'0.0',meta:'average, selected range',cls:''},
+    {label:'Top country by calls',value:top?top.country:'—',small:true,
+     meta:top?(fmtInt(top.calls)+' calls · '+fmt1(top.rate)+'% BOA'):'no data',cls:'warn'}
+  ];
+  $('#coverageCards').innerHTML=cards.map(c=>
+    '<div class="panel kpi '+c.cls+'"><div class="bar"></div>'+
+    '<div class="label">'+c.label+'</div><div class="value'+(c.small?' sm':'')+'">'+c.value+'</div>'+
+    '<div class="meta">'+c.meta+'</div></div>').join('');
+}
+function renderCountryCharts(){
+  const top=countryAgg().filter(x=>x.calls>0).slice(0,12).reverse();
+  const labels=top.map(x=>x.country);
+  const base={responsive:true,maintainAspectRatio:false,indexAxis:'y',
+    plugins:{legend:{display:false},tooltip:{callbacks:{afterLabel:c=>{
+      const x=top[c.dataIndex];
+      return 'Calls: '+fmtInt(x.calls)+' · BOA: '+fmt1(x.rate)+'% · Avg wait: '+fmt1(x.avg)+' h';
+    }}}},
+    scales:{x:{beginAtZero:true,ticks:{font:{size:10}},
+      title:{display:true,text:'',font:{size:10}}},
+      y:{ticks:{font:{size:10},autoSkip:false},grid:{display:false}}}};
+  if(boaCountryChart) boaCountryChart.destroy();
+  if(waitCountryChart) waitCountryChart.destroy();
+  boaCountryChart=new Chart($('#countryBoaChart'),{type:'bar',data:{labels,datasets:[
+    {label:'BOA rate (%)',data:top.map(x=>x.rate),backgroundColor:'#0f9b8e',borderRadius:3,barPercentage:.72}
+  ]},options:{...base,scales:{...base.scales,
+    x:{...base.scales.x,max:100,title:{display:true,text:'BOA rate (%)',font:{size:10}}}}}});
+  waitCountryChart=new Chart($('#countryWaitChart'),{type:'bar',data:{labels,datasets:[
+    {label:'Avg wait (h)',data:top.map(x=>x.avg),backgroundColor:'#e08b2c',borderRadius:3,barPercentage:.72}
+  ]},options:{...base,scales:{...base.scales,
+    x:{...base.scales.x,title:{display:true,text:'Average wait (hours)',font:{size:10}}}}}});
+}
+function renderAll(){ renderKpis(); renderCoverage(); renderCharts(); renderCountryCharts(); renderTables(); syncSelects(); }
 
 function renderMeta(){
   const M=DATA.meta;
@@ -434,12 +474,6 @@ function init(){
       b.classList.add('on'); state.gran=b.dataset.g; renderAll();
     };
   });
-  $('#metricSeg').querySelectorAll('button').forEach(b=>{
-    b.onclick=()=>{
-      $('#metricSeg').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
-      b.classList.add('on'); state.metric=b.dataset.m; renderCompare();
-    };
-  });
   $('#regionSel').onchange=e=>{state.region=e.target.value;state.country='';renderAll();};
   $('#countrySel').onchange=e=>{state.country=e.target.value;renderAll();};
   $('#rangeSel').onchange=e=>{state.range=e.target.value==='all'?'all':Number(e.target.value);renderAll();};
@@ -452,7 +486,7 @@ function init(){
   renderAll();
 }
 
-fetch('region_dashboard_data.json?v=20261221b')
+fetch('region_dashboard_data.json?v=20261221c')
   .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
   .then(d=>{DATA=d;init();})
   .catch(e=>{$('#loading').textContent='Could not load data: '+e.message;});
