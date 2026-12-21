@@ -452,7 +452,7 @@ function init(){
   renderAll();
 }
 
-fetch('region_dashboard_data.json?v=20261221')
+fetch('region_dashboard_data.json?v=20261221b')
   .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
   .then(d=>{DATA=d;init();})
   .catch(e=>{$('#loading').textContent='Could not load data: '+e.message;});
