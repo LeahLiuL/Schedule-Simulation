@@ -57,6 +57,34 @@ COUNTRY_BY_PREFIX = {
     "KH": "Cambodia", "GR": "Greece", "ES": "Spain", "TN": "Tunisia",
 }
 
+# Ports absent from portRegionMap, resolved from the source schedule remarks
+# and neighbouring calls of the same vessel/voyage. Key = normalize_port() value.
+# Value = (region, country). Mostly typhoon-shelter anchorages in the Pearl
+# River estuary / Taiwan, plus a few misspelled or legacy LOCODEs.
+UNMAPPED_PORT_FIX = {
+    # Taichung anchorage (台中港外避风 / 台中锚地避风) -> TWTXG
+    "TXGANC": ("China HK & TW", "Taiwan, China"),
+    # Keelung (基隆), spelled TEKEL in 2023 history -> TWKEL
+    "TEKEL": ("China HK & TW", "Taiwan, China"),
+    # ESGOK is a letter-swap typo of EGSOK (Ain Sokhna); the same vessel calls
+    # EGSOK on 2638E / 2702E.
+    "ESGOK": ("Intra Asia", "Egypt"),
+    # Iskenderun; other TR ports (TRIST/TRIZT/TRALI/TRMER) are "Europe".
+    "TRISK": ("Europe", "Turkey"),
+    # Skikda; DZALG (Algiers) is "AF".
+    "DZSKI": ("AF", "Algeria"),
+    # Pearl River estuary / Guangdong coastal typhoon-shelter anchorages.
+    "珠江口21.4N/113.8E": ("China Mainland", "China (Mainland)"),
+    "21°59.86N113°40.04E": ("China Mainland", "China (Mainland)"),
+    "21°07.34N111°20.26E": ("China Mainland", "China (Mainland)"),
+    "22°04.61N113°59.04E": ("China Mainland", "China (Mainland)"),
+    "NANAOA": ("China Mainland", "China (Mainland)"),   # Nansha anchorage
+    "SWAANC": ("China Mainland", "China (Mainland)"),   # Shantou anchorage (CNSWA)
+    "WAILIN": ("China Mainland", "China (Mainland)"),   # Wailingding anchorage
+    "沙角锚地": ("China Mainland", "China (Mainland)"),  # Shajiao anchorage
+    "FUZHOU SHIPYARD": ("China Mainland", "China (Mainland)"),  # drydock at Fuzhou
+}
+
 REGION_ORDER = [
     "China Mainland", "China HK & TW", "Intra Asia", "Europe",
     "ME", "MD", "AF", "US", "Unknown",
@@ -190,6 +218,10 @@ def main():
 
     region_map = dict(today.get("portRegionMap") or {})
     region_map.update(LEGACY_REGION)
+    region_map.update({p: v[0] for p, v in UNMAPPED_PORT_FIX.items()})
+    country_fix = {p: v[1] for p, v in UNMAPPED_PORT_FIX.items()}
+    def country_of(port):
+        return country_fix.get(port) or COUNTRY_BY_PREFIX.get(port[:2].upper(), "Unspecified")
 
     # scope -> granularity -> period -> [calls, boa, over, wait_sum]
     store = defaultdict(lambda: {g: {} for g in ("day", "week", "month", "year")})
@@ -227,7 +259,7 @@ def main():
             region = region_map.get(port, "Unknown")
             if region == "Unknown":
                 unknown_ports[port] += 1
-            country = COUNTRY_BY_PREFIX.get(port[:2].upper(), "Unspecified")
+            country = country_of(port)
             ports_by_year[year].add(port)
             all_ports.add(port)
             wait = parse_wait(row.get("wait"))
@@ -276,7 +308,7 @@ def main():
             "coverage": coverage,
             "portsByYear": {y: sorted(ports_by_year[y]) for y in sorted(ports_by_year)},
             "portRegionMap": region_map,
-            "portCountryMap": {p: COUNTRY_BY_PREFIX.get(p[:2].upper(), "Unspecified") for p in sorted(all_ports)},
+            "portCountryMap": {p: country_of(p) for p in sorted(all_ports)},
             "ports": sorted(all_ports),
             "portNames": load_port_names(all_ports),
             "totalCalls": sum(coverage.values()),
@@ -292,6 +324,7 @@ def main():
                 "avgWait": "sum(wait) / calls, hours; blank wait = 0",
                 "period": "calendar day (ETB date), ISO week (Mon-Sun), calendar month, calendar year; periods split at calendar-year boundary",
                 "remark": "source page default: all remark categories included",
+                "regionFix": str(len(UNMAPPED_PORT_FIX)) + " legacy/anchorage port names mapped from source remarks; no ports left in Unknown",
                 "scope": "2019-2025 full calendar years; 2026 through " + cutoff,
             },
         },

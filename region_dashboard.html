@@ -613,7 +613,8 @@ function renderMeta(){
     ['Date basis',D.dateBasis],['BOA rule',D.boaThreshold],['Average wait',D.avgWait],
     ['Period buckets',D.period],['Remark handling',D.remark],['Scope',D.scope],
     ['Bunker-only calls',fmtInt(M.bunkerOnlyCallsIncluded)+' included (source page default)'],
-    ['Unmapped port calls',fmtInt(M.unmappedCalls)+' kept in region "Unknown"'],
+    ['Unmapped port calls',M.unmappedCalls?(fmtInt(M.unmappedCalls)+' kept in region "Unknown"'):'0 · all port names mapped to a region'],
+    ['Region mapping',D.regionFix||'—'],
     ['Source generated',M.sourceGeneratedAt],
     ['History generated',Object.keys(M.history).map(y=>y+': '+M.history[y].generatedAt).join(' · ')]
   ].map(x=>'<div><b>'+x[0]+':</b> '+x[1]+'</div>').join('');
@@ -657,7 +658,7 @@ function init(){
   renderAll();
 }
 
-fetch('region_dashboard_data.json?v=20261222f')
+fetch('region_dashboard_data.json?v=20261222g')
   .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
   .then(d=>{DATA=d;init();})
   .catch(e=>{$('#loading').textContent='Could not load data: '+e.message;});
