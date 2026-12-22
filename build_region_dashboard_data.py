@@ -148,6 +148,7 @@ def parse_wait(value):
 def bucket_keys(d):
     iso_y, iso_w, _ = d.isocalendar()
     return {
+        "day": d.isoformat(),
         "week": f"{iso_y}-W{iso_w:02d}",
         "month": f"{d.year}-{d.month:02d}",
         "year": str(d.year),
@@ -191,7 +192,7 @@ def main():
     region_map.update(LEGACY_REGION)
 
     # scope -> granularity -> period -> [calls, boa, over, wait_sum]
-    store = defaultdict(lambda: {g: {} for g in ("week", "month", "year")})
+    store = defaultdict(lambda: {g: {} for g in ("day", "week", "month", "year")})
     coverage = {}
     ports_by_year = defaultdict(set)
     all_ports = set()
@@ -289,7 +290,7 @@ def main():
                 "dateBasisFallbackCalls": eta_fallback_calls,
                 "boaThreshold": "wait <= 12h at CNSHA/CNNGB; <= 6h elsewhere",
                 "avgWait": "sum(wait) / calls, hours; blank wait = 0",
-                "period": "ISO week (Mon-Sun), calendar month, calendar year; split at calendar-year boundary for exact year filters",
+                "period": "calendar day (ETB date), ISO week (Mon-Sun), calendar month, calendar year; periods split at calendar-year boundary",
                 "remark": "source page default: all remark categories included",
                 "scope": "2019-2025 full calendar years; 2026 through " + cutoff,
             },

@@ -46,7 +46,7 @@
   .seg button:last-child{border-right:0;}
   .seg button.on{background:var(--navy);color:#fff;}
   label.ctl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
-  select{font:inherit;font-size:12px;padding:6px 9px;border:1px solid #cfd9e4;border-radius:6px;
+  select,input[type=date]{font:inherit;font-size:12px;padding:6px 9px;border:1px solid #cfd9e4;border-radius:6px;
          background:#fff;color:var(--ink);min-width:150px;}
   select:disabled{background:#f4f6f8;color:#a8b4c0;}
   .scope-note{margin-left:auto;color:var(--muted);font-size:11px;}
@@ -117,23 +117,16 @@
           <button data-g="month" class="on">Monthly</button>
           <button data-g="year">Yearly</button>
         </div>
-        <label class="ctl" for="fromYear">Year from</label>
-        <select id="fromYear"></select>
-        <label class="ctl" for="toYear">to</label>
-        <select id="toYear"></select>
+        <label class="ctl" for="fromDate">Date from</label>
+        <input type="date" id="fromDate">
+        <label class="ctl" for="toDate">to</label>
+        <input type="date" id="toDate">
         <label class="ctl" for="regionSel">Region</label>
         <select id="regionSel"><option value="">All regions</option></select>
         <label class="ctl" for="countrySel">Country</label>
         <select id="countrySel" disabled><option value="">All countries</option></select>
         <label class="ctl" for="portSel">Port</label>
         <select id="portSel" disabled><option value="">All ports</option></select>
-        <label class="ctl" for="rangeSel">Window</label>
-        <select id="rangeSel">
-          <option value="8">Last 8 periods</option>
-          <option value="12">Last 12 periods</option>
-          <option value="26">Last 26 periods</option>
-          <option value="all" selected>All periods</option>
-        </select>
         <span class="scope-note" id="scopeNote"></span>
       </div>
     </div>
@@ -213,7 +206,7 @@
 
 <script>
 const $ = (s) => document.querySelector(s);
-let DATA = null, state = {gran:'month', region:'', country:'', port:'', drill:'ports', range:'all'};
+let DATA = null, state = {gran:'month', region:'', country:'', port:'', drill:'ports'};
 let trendChart = null, callsChart = null, boaCountryChart = null, waitCountryChart = null;
 
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -241,43 +234,47 @@ function portAgg(){
     if(state.country && (M.portCountryMap[p]||'Unspecified')!==state.country) return false;
     return true;
   }).map(p=>{
-    const x=aggregate(windowed(seriesOf('port:'+p,state.gran)));
+    const x=aggregate(rangeSeries('port:'+p));
     return {port:p,name:placeName(p),calls:x.calls,rate:x.rate,avg:x.avg,over:x.over};
   }).sort((a,b)=>b.calls-a.calls);
 }
 // Regions actually called in the current window (US etc. disappear when empty).
 function regionAgg(){
-  return DATA.meta.regions.map(r=>({region:r,...aggregate(windowed(seriesOf('region:'+r,state.gran)))}))
+  return DATA.meta.regions.map(r=>({region:r,...aggregate(rangeSeries('region:'+r))}))
     .filter(x=>x.calls>0);
 }
-function seriesOf(scope, gran){
-  const arr=(DATA.series[scope] && DATA.series[scope][gran]) || [];
-  const yf=Number($('#fromYear').value), yt=Number($('#toYear').value);
-  if(!yf || !yt) return arr;
-  return arr.filter(r=>r[5]>=yf && r[5]<=yt);
+function dateRange(){ return {from:$('#fromDate').value, to:$('#toDate').value}; }
+// Daily (ETB date) series filtered by the explicit Date from / to inputs.
+// Every KPI, table and chart uses this same set of calls, so the granularity
+// presets and manual date filters always agree.
+function rangeSeries(scope){
+  const {from,to}=dateRange();
+  const arr=(DATA.series[scope] && DATA.series[scope].day) || [];
+  return arr.filter(r=>(!from||r[0]>=from)&&(!to||r[0]<=to));
 }
-function windowed(arr){
-  if(state.range==='all') return arr;
-  return arr.slice(-Number(state.range));
+function dateAdd(end, days){
+  const d=new Date(end+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+days);
+  return d.toISOString().slice(0,10);
+}
+function defaultRange(gran){
+  const end=DATA.meta.sourceDate;
+  return {from: gran==='week'?dateAdd(end,-6)
+              : gran==='month'?dateAdd(end,-29)
+              : end.slice(0,4)+'-01-01',
+          to:end};
 }
 function aggregate(arr){
   const t={calls:0,boa:0,over:0,wait:0};
   arr.forEach(r=>{ t.calls+=r[1]; t.boa+=r[2]; t.over+=r[3]; t.wait+=r[4]; });
   return m([0,t.calls,t.boa,t.over,t.wait]);
 }
-// Explicit aggregation window for the KPI values: YTD for a single full year,
-// otherwise cumulative over exactly the periods shown by the current filters.
+// Label the actual Date from / to range; YTD only when it is exactly this year.
 function scopeRangeLabel(s){
   if(!s.length) return '';
-  const yf=Number($('#fromYear').value), yt=Number($('#toYear').value);
-  const first=s[0][0], last=s[s.length-1][0];
-  const firstPeriod = state.gran==='month' ? (yf+'-01')
-                    : state.gran==='week'  ? (yf+'-W01')
-                    : String(yf);
-  const isYtd = (yf===yt) && (first===firstPeriod);
-  const singular = state.gran==='year'?'year':(state.gran==='week'?'week':'month');
-  const unit = s.length===1?singular:(singular+'s');
-  return (isYtd?('YTD '+yf):'Cumulative')+'  ·  '+first+' → '+last+'  ('+s.length+' '+unit+')';
+  const {from,to}=dateRange();
+  const y=to.slice(0,4);
+  const isYtd=(from===y+'-01-01' && to===DATA.meta.sourceDate);
+  return (isYtd?('YTD '+y):'Custom range')+'  ·  '+from+' → '+to+'  ('+s.length+' days with calls)';
 }
 function deltaHtml(cur, prev, unit, betterHigh){
   if(prev==null || !isFinite(prev)) return '<span class="delta flat">n/a</span>';
@@ -287,29 +284,13 @@ function deltaHtml(cur, prev, unit, betterHigh){
   return '<span class="delta '+(good?'down':'up')+'">'+(d>0?'+':'')+fmt1(d)+unit+' vs prior</span>';
 }
 
-function currentPeriodKey(){
-  const parts=DATA.meta.sourceDate.split('-').map(Number);
-  const d=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
-  const day=d.getUTCDay()||7;
-  d.setUTCDate(d.getUTCDate()+4-day);
-  const iy=d.getUTCFullYear();
-  const week=Math.ceil(((d-Date.UTC(iy,0,1))/86400000+1)/7);
-  return {
-    week:iy+'-W'+String(week).padStart(2,'0'),
-    month:parts[0]+'-'+String(parts[1]).padStart(2,'0'),
-    year:String(parts[0])
-  }[state.gran];
-}
 function renderKpis(){
-  const s=windowed(seriesOf(scopeOf(), state.gran));
+  const s=rangeSeries(scopeOf());
   if(!s.length){ $('#kpis').innerHTML=''; return; }
-  const win=aggregate(s);                       // YTD / cumulative over all filters below
+  const win=aggregate(s);
   const scope=scopeRangeLabel(s);
-  let idx=s.length-1;
-  const partial=(state.gran!=='year' && s[idx][0]===currentPeriodKey() && s.length>1);
-  if(partial) idx--;
-  const latest=m(s[idx]);
-  const latestLabel=(partial?'Last complete period: ':'Latest period: ')+s[idx][0];
+  const latest=m(s[s.length-1]);
+  const latestLabel='Latest day: '+s[s.length-1][0];
   const cards=[
     {label:'Port calls', value:fmtInt(win.calls),
      meta:latestLabel+' '+fmtInt(latest.calls), cls:''},
@@ -375,12 +356,8 @@ function chartOpts(){
   };
 }
 function renderCharts(){
-  const s=windowed(seriesOf(scopeOf(), state.gran));
-  // A week split at a calendar-year boundary appears twice; label both with the
-  // calendar year so the trend/calls charts don't show duplicate axis labels.
-  const keyCounts={}; s.forEach(r=>{ keyCounts[r[0]]=(keyCounts[r[0]]||0)+1; });
-  const labels=s.map(r=>keyCounts[r[0]]>1?r[0]+' ('+r[5]+')':r[0]);
-  const rates=s.map(r=>m(r).rate), avgs=s.map(r=>m(r).avg), calls=s.map(r=>r[1]);
+  const s=rangeSeries(scopeOf());
+  const labels=s.map(r=>r[0]), rates=s.map(r=>m(r).rate), avgs=s.map(r=>m(r).avg), calls=s.map(r=>r[1]);
   if(trendChart) trendChart.destroy();
   if(callsChart) callsChart.destroy();
   const common={responsive:true,maintainAspectRatio:false,
@@ -430,7 +407,7 @@ function renderTables(){
     $('#countryDesc').textContent='Countries/markets inside the selected region, aggregated over the same window. Click one to link the dashboard.';
     const keys=DATA.meta.countries.filter(k=>!state.region||k.startsWith(state.region+'|'));
     const list=keys.map(k=>{
-      const c=k.split('|')[1], x=aggregate(windowed(seriesOf('country:'+k,state.gran)));
+      const c=k.split('|')[1], x=aggregate(rangeSeries('country:'+k));
       return {c,x};
     }).filter(o=>o.x.calls>0).sort((a,b)=>b.x.calls-a.x.calls);
     cbody.innerHTML=list.map(o=>rowHtml(o.c,o.x,'data-country="'+o.c+'"',state.country===o.c)).join('') ||
@@ -475,7 +452,7 @@ function syncSelects(){
   const cs=$('#countrySel');
   const keys=state.region?DATA.meta.countries.filter(k=>k.startsWith(state.region+'|')):[];
   const countries=keys.map(k=>k.split('|')[1]).filter(c=>
-    aggregate(windowed(seriesOf('country:'+state.region+'|'+c,state.gran))).calls>0);
+    aggregate(rangeSeries('country:'+state.region+'|'+c)).calls>0);
   setOptions(cs,countries.map(c=>({v:c,t:c})),'All countries');
   cs.disabled=!state.region; cs.value=state.country;
 
@@ -484,19 +461,16 @@ function syncSelects(){
   setOptions(ps,ports.map(x=>({v:x.port,t:x.name+' ('+x.port+')'})),'All ports');
   ps.disabled=!state.region && !state.port; ps.value=state.port;
 
-  const yf=$('#fromYear').value, yt=$('#toYear').value;
-  const yr=yf===yt?yf:(yf+'–'+yt);
+  const {from,to}=dateRange();
+  const yr=from===to?from:(from+' – '+to);
   const label=[state.region||'All regions', state.country, state.port?placeName(state.port):'']
     .filter(Boolean).join(' / ');
-  $('#scopeNote').textContent='Scope: '+label+'  ·  '+yr+'  ·  '+state.gran+'ly  ·  '+sLabel();
+  const granLabel={week:'Weekly',month:'Monthly',year:'Yearly'}[state.gran]||state.gran;
+  $('#scopeNote').textContent='Scope: '+label+'  ·  '+yr+'  ·  '+granLabel;
   $('#crumb').innerHTML='<b>'+label+'</b>'+
     (state.port?' &nbsp;·&nbsp; '+state.port:'')+
-    ' &nbsp;·&nbsp; '+yr+' &nbsp;·&nbsp; '+sLabel();
-  $('#coverage').textContent=fmtInt(aggregate(seriesOf(scopeOf(),state.gran)).calls)+' calls  ·  '+yr;
-}
-function sLabel(){
-  const total=seriesOf(scopeOf(),state.gran).length;
-  return state.range==='all'?('all '+total+' periods'):('last '+state.range+' periods');
+    ' &nbsp;·&nbsp; '+yr;
+  $('#coverage').textContent=fmtInt(aggregate(rangeSeries(scopeOf())).calls)+' calls  ·  '+yr;
 }
 function countryAgg(){
   const map={};
@@ -504,7 +478,7 @@ function countryAgg(){
     const c=k.split('|')[1];
     if(state.region && !k.startsWith(state.region+'|')) return;
     if(state.country && c!==state.country) return;
-    const arr=windowed(seriesOf('country:'+k,state.gran));
+    const arr=rangeSeries('country:'+k);
     if(!arr.length) return;
     const x=aggregate(arr);
     if(!map[c]) map[c]={country:c,calls:0,boa:0,over:0,wait:0};
@@ -517,24 +491,23 @@ function countryAgg(){
   }).sort((a,b)=>b.calls-a.calls);
 }
 function portsServed(){
-  const yf=Number($('#fromYear').value), yt=Number($('#toYear').value);
-  let list=[];
-  for(let y=yf;y<=yt;y++) list=list.concat(DATA.meta.portsByYear[String(y)]||[]);
-  list=[...new Set(list)];
-  if(state.region) list=list.filter(p=>(DATA.meta.portRegionMap[p]||'Unknown')===state.region);
-  if(state.country) list=list.filter(p=>(DATA.meta.portCountryMap[p]||'Unspecified')===state.country);
-  if(state.port) list=list.filter(p=>p===state.port);
-  return list.length;
+  const M=DATA.meta, ports=M.ports||[];
+  return ports.filter(p=>{
+    if(state.region && (M.portRegionMap[p]||'Unknown')!==state.region) return false;
+    if(state.country && (M.portCountryMap[p]||'Unspecified')!==state.country) return false;
+    if(state.port && p!==state.port) return false;
+    return rangeSeries('port:'+p).length>0;
+  }).length;
 }
 function renderCoverage(){
-  const scope=scopeRangeLabel(windowed(seriesOf(scopeOf(), state.gran)));
+  const scope=scopeRangeLabel(rangeSeries(scopeOf()));
   const ca=countryAgg().filter(x=>x.calls>0);
   const served=ca.length;
   const top=ca[0];
   const busiest=portAgg().filter(x=>x.calls>0)[0];
   const cards=[
     {label:'Countries served',value:fmtInt(served),meta:'with calls in selected range',cls:'good'},
-    {label:'Ports served',value:fmtInt(portsServed()),meta:'unique ports in selected years',cls:''},
+    {label:'Ports served',value:fmtInt(portsServed()),meta:'unique ports in selected dates',cls:''},
     {label:'Busiest port',value:busiest?busiest.name:'—',small:true,
      meta:busiest?(fmtInt(busiest.calls)+' calls · '+fmt1(busiest.rate)+'% BOA'):'no data',cls:''},
     {label:'Top country by calls',value:top?top.country:'—',small:true,
@@ -570,7 +543,7 @@ function renderCountryCharts(){
     x:{...base.scales.x,title:{display:true,text:'Average wait (hours)',font:{size:10}}}}}});
 }
 function renderScopeStrip(){
-  const x=aggregate(windowed(seriesOf(scopeOf(),state.gran)));
+  const x=aggregate(rangeSeries(scopeOf()));
   $('#scopeStrip').innerHTML=[
     ['Port calls',fmtInt(x.calls)],['BOA rate',fmt1(x.rate)+'%'],
     ['Avg waiting time',fmt1(x.avg)+' h'],['Over-threshold calls',fmtInt(x.over)]
@@ -584,8 +557,8 @@ function renderMeta(){
   $('#coverage').textContent=fmtInt(M.totalCalls)+' calls  ·  2019–2026 YTD';
   const years=Object.keys(M.coverage).map(y=>y+': '+fmtInt(M.coverage[y])).join('  ·  ');
   $('#dataNote').innerHTML='Source: <b>cul_daily_movement.html</b> (2026) and <b>history_YYYY.json</b> (2019–2025) from the Claw-Report GitHub Pages site. '+
-    'Every number is aggregated from those records; no estimates or imputed values. Coverage by ETA year &mdash; '+years+'. '+
-    'Default view is '+M.defaultYear+' YTD; use <b>Year from / to</b> to select any range. '+
+    'Every number is aggregated from those records; no estimates or imputed values. Coverage by ETB year &mdash; '+years+'. '+
+    'Weekly / Monthly / Yearly set a default <b>Date from / to</b> range (last 7 days / last 30 days / YTD); you can also pick any dates. '+
     '2026 is year-to-date through '+M.sourceDate+'; the latest week/month may be incomplete.';
   const D=M.definitions;
   $('#defs').innerHTML=[
@@ -599,30 +572,31 @@ function renderMeta(){
 }
 
 function init(){
-  const years=Object.keys(DATA.meta.coverage).sort();
-  const def=DATA.meta.defaultYear||years[years.length-1];
-  ['#fromYear','#toYear'].forEach(id=>{
-    $(id).innerHTML=years.map(y=>'<option value="'+y+'">'+y+'</option>').join('');
-    $(id).value=def;
-  });
-  $('#fromYear').onchange=e=>{
-    if(Number(e.target.value)>Number($('#toYear').value)) $('#toYear').value=e.target.value;
+  const end=DATA.meta.sourceDate;
+  const first=(DATA.series.overall.day[0]||[end])[0];
+  ['#fromDate','#toDate'].forEach(id=>{ $(id).min=first; $(id).max=end; });
+  const r=defaultRange(state.gran);
+  $('#fromDate').value=r.from; $('#toDate').value=r.to;
+  $('#fromDate').onchange=e=>{
+    if(e.target.value>$('#toDate').value) $('#toDate').value=e.target.value;
     renderAll();
   };
-  $('#toYear').onchange=e=>{
-    if(Number(e.target.value)<Number($('#fromYear').value)) $('#fromYear').value=e.target.value;
+  $('#toDate').onchange=e=>{
+    if(e.target.value<$('#fromDate').value) $('#fromDate').value=e.target.value;
     renderAll();
   };
   $('#granSeg').querySelectorAll('button').forEach(b=>{
     b.onclick=()=>{
       $('#granSeg').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
-      b.classList.add('on'); state.gran=b.dataset.g; renderAll();
+      b.classList.add('on'); state.gran=b.dataset.g;
+      const rr=defaultRange(state.gran);
+      $('#fromDate').value=rr.from; $('#toDate').value=rr.to;
+      renderAll();
     };
   });
   $('#regionSel').onchange=e=>{state.region=e.target.value;state.country='';state.port='';renderAll();};
   $('#countrySel').onchange=e=>{state.country=e.target.value;state.port='';renderAll();};
   $('#portSel').onchange=e=>{state.port=e.target.value;renderAll();};
-  $('#rangeSel').onchange=e=>{state.range=e.target.value==='all'?'all':Number(e.target.value);renderAll();};
   $('#drillSeg').querySelectorAll('button').forEach(b=>{
     b.onclick=()=>{
       $('#drillSeg').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
@@ -635,7 +609,7 @@ function init(){
   renderAll();
 }
 
-fetch('region_dashboard_data.json?v=20261222c')
+fetch('region_dashboard_data.json?v=20261222d')
   .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
   .then(d=>{DATA=d;init();})
   .catch(e=>{$('#loading').textContent='Could not load data: '+e.message;});
