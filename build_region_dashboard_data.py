@@ -6,7 +6,7 @@ Source of truth (no synthetic values):
   - 2019-2025: history_YYYY.json published alongside that page
 
 Definitions are ported 1:1 from the source page:
-  - date basis: ETA (etaRaw)
+  - date basis: ETB (etbRaw); falls back to etaRaw only when ETB is blank
   - port normalization: normalizePort()
   - BOA: wait <= 12h at CNSHA / CNNGB, <= 6h at all other ports
   - bunker-only calls: included (source page default remarkMode = null)
@@ -191,6 +191,7 @@ def main():
     all_ports = set()
     unknown_ports = defaultdict(int)
     bunker_only_calls = 0
+    eta_fallback_calls = 0
     cutoff = today.get("date", "")
 
     for year, data in datasets.items():
@@ -199,10 +200,15 @@ def main():
             port = normalize_port(row.get("port"))
             if not port:
                 continue
-            era = str(row.get("etaRaw") or "")
+            # Date basis: ETB (berth time). Fall back to ETA only when ETB is blank.
+            era = str(row.get("etbRaw") or "")
+            if len(era) < 10:
+                era = str(row.get("etaRaw") or "")
+                if len(era) >= 10:
+                    eta_fallback_calls += 1
             if len(era) < 10:
                 continue
-            # Keep the file consistent with "YYYY YTD": exclude future ETAs
+            # Keep the file consistent with "YYYY YTD": exclude future berthings
             # that are present in the rolling 2026 schedule extract.
             if year == str(CURRENT_YEAR) and cutoff and era > cutoff:
                 continue
@@ -272,7 +278,8 @@ def main():
             "regions": regions_seen,
             "countries": countries,
             "definitions": {
-                "dateBasis": "ETA (etaRaw)",
+                "dateBasis": "ETB (etbRaw); fallback ETA (etaRaw) when ETB blank",
+                "dateBasisFallbackCalls": eta_fallback_calls,
                 "boaThreshold": "wait <= 12h at CNSHA/CNNGB; <= 6h elsewhere",
                 "avgWait": "sum(wait) / calls, hours; blank wait = 0",
                 "period": "ISO week (Mon-Sun), calendar month, calendar year",
@@ -291,6 +298,7 @@ def main():
     print("countries:", len(countries), "ports:", len(all_ports),
           "unknown ports:", dict(sorted(unknown_ports.items(), key=lambda kv: -kv[1])[:8]))
     print("bunker-only included:", bunker_only_calls)
+    print("ETB blank -> ETA fallback:", eta_fallback_calls)
 
 
 if __name__ == "__main__":

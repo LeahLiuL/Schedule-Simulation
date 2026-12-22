@@ -95,7 +95,7 @@
   <header>
     <div>
       <h1>Marine Region Performance</h1>
-      <div class="sub">BOA rate &middot; Average waiting time &middot; Port calls &nbsp;|&nbsp; 2019 – 2026 YTD</div>
+      <div class="sub">BOA rate &middot; Average waiting time &middot; Port calls &nbsp;|&nbsp; 2019 – 2026 YTD &nbsp;&middot;&nbsp; ETB basis</div>
     </div>
     <div class="badges">
       <span class="badge live" id="asOf">Loading&hellip;</span>
@@ -631,7 +631,7 @@ function init(){
   renderAll();
 }
 
-fetch('region_dashboard_data.json?v=20261222a')
+fetch('region_dashboard_data.json?v=20261222b')
   .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
   .then(d=>{DATA=d;init();})
   .catch(e=>{$('#loading').textContent='Could not load data: '+e.message;});
