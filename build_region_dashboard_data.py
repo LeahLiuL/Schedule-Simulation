@@ -7,6 +7,8 @@ Source of truth (no synthetic values):
 
 Definitions are ported 1:1 from the source page:
   - date basis: ETB (etbRaw); falls back to etaRaw only when ETB is blank
+  - periods are bucketed by (calendar year, period key) so an ISO week that
+    crosses New Year is split into two rows and year filtering stays exact
   - port normalization: normalizePort()
   - BOA: wait <= 12h at CNSHA / CNNGB, <= 6h at all other ports
   - bunker-only calls: included (source page default remarkMode = null)
@@ -154,10 +156,14 @@ def bucket_keys(d):
 
 def add_call(store, scope, gran, key, calendar_year, wait, boa, over):
     series = store[scope][gran]
-    if key not in series:
-        # calls, boa, over, wait_sum, calendar year (ISO week keys can cross years)
-        series[key] = [0, 0, 0, 0.0, calendar_year]
-    rec = series[key]
+    # An ISO week key can span two calendar years, so bucket by (calendar year,
+    # period key). This makes year filtering exact and identical for every
+    # granularity: weekly and monthly then contain exactly the same calls.
+    bkey = (calendar_year, key)
+    if bkey not in series:
+        # calls, boa, over, wait_sum, calendar year
+        series[bkey] = [0, 0, 0, 0.0, calendar_year]
+    rec = series[bkey]
     rec[0] += 1
     rec[1] += 1 if boa else 0
     rec[2] += 1 if over else 0
@@ -249,7 +255,8 @@ def main():
         for gran, periods in by_gran.items():
             series[scope][gran] = [
                 [key, vals[0], vals[1], vals[2], round(vals[3], 2), vals[4]]
-                for key, vals in sorted(periods.items())
+                for (cy, key), vals in sorted(periods.items(),
+                                             key=lambda kv: (kv[0][1], kv[0][0]))
             ]
 
     regions_seen = sorted(
@@ -282,7 +289,7 @@ def main():
                 "dateBasisFallbackCalls": eta_fallback_calls,
                 "boaThreshold": "wait <= 12h at CNSHA/CNNGB; <= 6h elsewhere",
                 "avgWait": "sum(wait) / calls, hours; blank wait = 0",
-                "period": "ISO week (Mon-Sun), calendar month, calendar year",
+                "period": "ISO week (Mon-Sun), calendar month, calendar year; split at calendar-year boundary for exact year filters",
                 "remark": "source page default: all remark categories included",
                 "scope": "2019-2025 full calendar years; 2026 through " + cutoff,
             },
