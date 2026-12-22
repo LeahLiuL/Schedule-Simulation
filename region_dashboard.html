@@ -29,9 +29,11 @@
   .row{display:grid;gap:16px;}
   .kpis{grid-template-columns:repeat(4,1fr);}
   .kpi{position:relative;overflow:hidden;}
-  .kpi .label{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:700;}
+  .kpi .label{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--navy-dark);font-weight:800;}
   .kpi .value{font-size:30px;font-weight:750;color:var(--navy-dark);margin:6px 0 2px;line-height:1.1;}
   .kpi .value.sm{font-size:18px;line-height:1.35;}
+  .kpi .scope{font-size:11px;color:var(--navy);font-weight:700;letter-spacing:.1px;
+              margin:3px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .kpi .meta{font-size:11px;color:var(--muted);}
   .kpi .bar{position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--navy);}
   .kpi.good .bar{background:var(--teal);} .kpi.warn .bar{background:var(--amber);}
@@ -215,6 +217,20 @@ function aggregate(arr){
   arr.forEach(r=>{ t.calls+=r[1]; t.boa+=r[2]; t.over+=r[3]; t.wait+=r[4]; });
   return m([0,t.calls,t.boa,t.over,t.wait]);
 }
+// Explicit aggregation window for the KPI values: YTD for a single full year,
+// otherwise cumulative over exactly the periods shown by the current filters.
+function scopeRangeLabel(s){
+  if(!s.length) return '';
+  const yf=Number($('#fromYear').value), yt=Number($('#toYear').value);
+  const first=s[0][0], last=s[s.length-1][0];
+  const firstPeriod = state.gran==='month' ? (yf+'-01')
+                    : state.gran==='week'  ? (yf+'-W01')
+                    : String(yf);
+  const isYtd = (yf===yt) && (first===firstPeriod);
+  const singular = state.gran==='year'?'year':(state.gran==='week'?'week':'month');
+  const unit = s.length===1?singular:(singular+'s');
+  return (isYtd?('YTD '+yf):'Cumulative')+'  ·  '+first+' → '+last+'  ('+s.length+' '+unit+')';
+}
 function deltaHtml(cur, prev, unit, betterHigh){
   if(prev==null || !isFinite(prev)) return '<span class="delta flat">n/a</span>';
   const d=cur-prev;
@@ -239,7 +255,8 @@ function currentPeriodKey(){
 function renderKpis(){
   const s=windowed(seriesOf(scopeOf(), state.gran));
   if(!s.length){ $('#kpis').innerHTML=''; return; }
-  const win=aggregate(s);                       // follows all filters below
+  const win=aggregate(s);                       // YTD / cumulative over all filters below
+  const scope=scopeRangeLabel(s);
   let idx=s.length-1;
   const partial=(state.gran!=='year' && s[idx][0]===currentPeriodKey() && s.length>1);
   if(partial) idx--;
@@ -258,6 +275,7 @@ function renderKpis(){
   $('#kpis').innerHTML=cards.map(c=>
     '<div class="panel kpi '+c.cls+'"><div class="bar"></div>'+
     '<div class="label">'+c.label+'</div><div class="value">'+c.value+'</div>'+
+    '<div class="scope">'+scope+'</div>'+
     '<div class="meta">'+c.meta+'</div></div>').join('');
 }
 
@@ -393,6 +411,7 @@ function portsServed(){
   return list.length;
 }
 function renderCoverage(){
+  const scope=scopeRangeLabel(windowed(seriesOf(scopeOf(), state.gran)));
   const ca=countryAgg().filter(x=>x.calls>0);
   const served=ca.length;
   const total=ca.reduce((s,x)=>s+x.calls,0);
@@ -407,6 +426,7 @@ function renderCoverage(){
   $('#coverageCards').innerHTML=cards.map(c=>
     '<div class="panel kpi '+c.cls+'"><div class="bar"></div>'+
     '<div class="label">'+c.label+'</div><div class="value'+(c.small?' sm':'')+'">'+c.value+'</div>'+
+    '<div class="scope">'+scope+'</div>'+
     '<div class="meta">'+c.meta+'</div></div>').join('');
 }
 function renderCountryCharts(){
