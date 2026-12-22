@@ -4464,7 +4464,7 @@ function renderDps(){
     html+='<tr class="dps-row-etb"><td class="dps-lbl">ETB</td><td class="dps-vesselcol"></td>'+etbCells+'</tr>';
     html+='<tr class="dps-row-etd"><td class="dps-lbl">ETD</td><td class="dps-vesselcol"></td>'+etdCells+'</tr>';
     if(showPf){
-      html+='<tr class="dps-row-pf"><td class="dps-lbl" title="Planned ETA from the source schedule">Proforma</td><td class="dps-vesselcol"></td>'+pfPlanCells+'</tr>';
+      html+='<tr class="dps-row-pf"><td class="dps-lbl" title="Planned ETA from the source schedule">Proforma ETA</td><td class="dps-vesselcol"></td>'+pfPlanCells+'</tr>';
       html+='<tr class="dps-row-pf2"><td class="dps-lbl" title="delay = estimated ETA − planned ETA">Delay</td><td class="dps-vesselcol"></td>'+pfDelayCells+'</tr>';
     }
     html+='<tr class="dps-row-rm"><td class="dps-lbl">Remark</td><td class="dps-vesselcol"></td>'+rmCells+'</tr>';
@@ -4777,7 +4777,7 @@ function dpsSheetPart(svc, tabName, useFilters){
     put('ETB', '', one(function(c){ return dpsFmtDT(c.berth); }), 6, false, undefined, pastStyles);
     put('ETD', '', one(function(c){ return dpsFmtDT(c.departure); }), 6, false, undefined, pastStyles);
     if(dpsHasPf(svc)){
-      put('Proforma', '', planCells, 10, false, undefined, pastStyles);
+      put('Proforma ETA', '', planCells, 10, false, undefined, pastStyles);
       put('Delay', '', delayCells, 9, false, undefined, pastStyles);
     }
     put('Remark', '', remarkCells, 9, false, undefined, pastStyles);
@@ -4794,7 +4794,7 @@ function dpsSheetPart(svc, tabName, useFilters){
     '<pane xSplit="2" topLeftCell="C1" activePane="topRight" state="frozen"/>'+
     '</sheetView></sheetViews>'+
     '<sheetFormatPr defaultRowHeight="15"/>'+
-    '<cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="2" width="26" customWidth="1"/>'+
+    '<cols><col min="1" max="1" width="15" customWidth="1"/><col min="2" max="2" width="26" customWidth="1"/>'+
     '<col min="3" max="'+nCols+'" width="22" customWidth="1"/></cols>'+
     '<sheetData>'+rowsXml.join('')+'</sheetData>'+
     '</worksheet>';
