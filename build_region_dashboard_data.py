@@ -12,6 +12,7 @@ Definitions are ported 1:1 from the source page:
   - bunker-only calls: included (source page default remarkMode = null)
   - region: TODAY_DATA.portRegionMap (legacy aliases added explicitly below)
 """
+import csv
 import datetime
 import json
 import os
@@ -19,9 +20,12 @@ import re
 import urllib.request
 from collections import defaultdict
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 DM_URL = "https://leahliul.github.io/Claw-Report/cul_daily_movement.html"
 HIST_URL = "https://leahliul.github.io/Claw-Report/history_{year}.json?v=20261217"
-OUT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "region_dashboard_data.json")
+OUT_PATH = os.path.join(BASE_DIR, "region_dashboard_data.json")
+PORTS_CSV = os.path.join(BASE_DIR, "shipping_data", "ports.csv")
 HIST_YEARS = range(2019, 2026)
 CURRENT_YEAR = 2026
 
@@ -55,6 +59,42 @@ REGION_ORDER = [
     "China Mainland", "China HK & TW", "Intra Asia", "Europe",
     "ME", "MD", "AF", "US", "Unknown",
 ]
+
+# Short place names ported from the Daily Movement source page (CH_PNAME),
+# so the drill-down reads "Shanghai / Nansha / Shekou" instead of raw LOCODEs.
+PLACE_NAMES = {
+    "SAJED": "Jeddah", "SAGIZ": "Jizan", "EGSOK": "Ain Sokhna", "EGSUE": "Suez",
+    "EGSGA": "Safaga", "EGSAF": "Safaga", "SDPZU": "Port Sudan", "YEADE": "Aden",
+    "DJJIB": "Djibouti", "JOAQJ": "Aqaba", "AEJEA": "Jebel Ali", "AEKLF": "Khor Fakkan",
+    "AESHJ": "Sharjah", "AEAUH": "Abu Dhabi", "OMSOH": "Sohar", "OMDQM": "Duqm",
+    "SADMM": "Dammam", "CNNAS": "Nansha", "CNSHK": "Shekou", "CNSHA": "Shanghai",
+    "CNNGB": "Ningbo", "CNTAO": "Qingdao", "CNSWA": "Shantou", "CNHMN": "Humen",
+    "CNGCT": "Guangzhou", "CNXMN": "Xiamen", "CNDCB": "Dachan Bay",
+    "TWKEL": "Keelung", "TWTXG": "Taichung", "TWKHH": "Kaohsiung", "TWTPE": "Taipei",
+    "HKHKG": "Hong Kong", "MYPKG": "Port Klang", "SGSIN": "Singapore",
+    "VNSGN": "Ho Chi Minh", "THLCH": "Laem Chabang", "THBKK": "Bangkok",
+    "THBKS": "Bangkok", "THSCS": "Songkhla", "PHMNL": "Manila",
+    "INNSA": "Nhava Sheva", "INMUN": "Mundra", "INKDL": "Kandla",
+    "PKKHI": "Karachi", "TRALI": "Aliaga", "TRIST": "Istanbul", "TRMER": "Mersin",
+    "TRIZT": "Izmit", "TRISK": "Iskenderun", "EGALY": "Alexandria",
+    "EGSUZ": "Port Said", "EGDAM": "Damietta", "EGEDK": "El Dekheila",
+    "DZALG": "Algiers", "LYMRA": "Misrata", "LYBEN": "Benghazi", "MALTA": "Malta",
+    "KRPUS": "Busan", "KRKAN": "Gwangyang", "TNRDS": "Rades", "GRSKG": "Thessaloniki",
+    "CNFUZ": "Fuzhou", "CNHUM": "Humen", "CNSKU": "Shekou", "CNWNZ": "Wenzhou",
+    "CNQZH": "Quanzhou", "CNZUH": "Zhuhai", "HKG": "Hong Kong", "HKHKM": "Hong Kong",
+    "GRSKG": "Thessaloniki", "CNYTN": "Yantian", "CNSHH": "Shanghai",
+}
+
+
+def load_port_names(ports):
+    names = {}
+    if os.path.exists(PORTS_CSV):
+        with open(PORTS_CSV, encoding="utf-8-sig", newline="") as f:
+            for r in csv.DictReader(f):
+                if r["code"] and r["name_en"]:
+                    names[r["code"]] = r["name_en"].strip()
+    names.update(PLACE_NAMES)     # short names win for the ports we know
+    return {p: names.get(p, p) for p in sorted(ports)}
 
 
 def fetch_bytes(url):
@@ -189,6 +229,7 @@ def main():
                 "overall",
                 "region:" + region,
                 "country:" + region + "|" + country,
+                "port:" + port,
             ]
             for scope in scopes:
                 for gran, key in keys.items():
@@ -222,6 +263,8 @@ def main():
             "portsByYear": {y: sorted(ports_by_year[y]) for y in sorted(ports_by_year)},
             "portRegionMap": region_map,
             "portCountryMap": {p: COUNTRY_BY_PREFIX.get(p[:2].upper(), "Unspecified") for p in sorted(all_ports)},
+            "ports": sorted(all_ports),
+            "portNames": load_port_names(all_ports),
             "totalCalls": sum(coverage.values()),
             "bunkerOnlyCallsIncluded": bunker_only_calls,
             "unmappedCalls": sum(unknown_ports.values()),
@@ -245,7 +288,8 @@ def main():
     print("WROTE", OUT_PATH)
     print("calls by year:", coverage)
     print("regions:", regions_seen)
-    print("countries:", len(countries), "unknown ports:", dict(sorted(unknown_ports.items(), key=lambda kv: -kv[1])[:8]))
+    print("countries:", len(countries), "ports:", len(all_ports),
+          "unknown ports:", dict(sorted(unknown_ports.items(), key=lambda kv: -kv[1])[:8]))
     print("bunker-only included:", bunker_only_calls)
 
 

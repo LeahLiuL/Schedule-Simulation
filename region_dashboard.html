@@ -65,8 +65,19 @@
   tbody tr.sel{background:#e8f1fa;}
   .rate{font-weight:700;}
   .rate.good{color:var(--green);} .rate.mid{color:var(--amber);} .rate.bad{color:var(--red);}
-  .minibar{height:5px;background:#edf1f5;border-radius:3px;overflow:hidden;min-width:54px;margin-top:3px;}
+  .minibar{height:5px;background:#edf1f5;border-radius:3px;overflow:hidden;
+           width:76px;margin:3px 0 0 auto;}   /* right-aligned directly under the BOA value */
   .minibar i{display:block;height:100%;background:var(--teal);}
+  .drill-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .drill-head .seg button{padding:5px 12px;font-size:11px;}
+  .crumb{font-size:11px;color:var(--muted);margin:0 0 10px;}
+  .crumb b{color:var(--navy);}
+  .pcode{color:var(--muted);font-size:10px;font-weight:600;margin-left:4px;}
+  .scope-strip{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;}
+  .scope-strip div{flex:1;min-width:135px;background:#f4f8fc;border:1px solid #e3ebf3;border-radius:7px;
+                   padding:6px 10px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+  .scope-strip span{font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:700;}
+  .scope-strip b{font-size:15px;color:var(--navy-dark);white-space:nowrap;}
   .empty{color:var(--muted);text-align:center;padding:26px 10px;font-size:12px;}
   .note{font-size:11px;color:var(--muted);}
   .note b{color:var(--navy);}
@@ -114,6 +125,8 @@
         <select id="regionSel"><option value="">All regions</option></select>
         <label class="ctl" for="countrySel">Country</label>
         <select id="countrySel" disabled><option value="">All countries</option></select>
+        <label class="ctl" for="portSel">Port</label>
+        <select id="portSel" disabled><option value="">All ports</option></select>
         <label class="ctl" for="rangeSel">Window</label>
         <select id="rangeSel">
           <option value="8">Last 8 periods</option>
@@ -122,6 +135,40 @@
           <option value="all" selected>All periods</option>
         </select>
         <span class="scope-note" id="scopeNote"></span>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="drill-head">
+        <div>
+          <h2>Region &amp; place drill-down</h2>
+          <p class="desc" style="margin-bottom:0;">Click a region or a place below &mdash; every KPI and chart above links to it. Only regions with calls in the current window are listed.</p>
+        </div>
+        <div class="seg" id="drillSeg">
+          <button data-d="ports" class="on">Ports / places</button>
+          <button data-d="countries">Countries</button>
+        </div>
+      </div>
+      <div class="crumb" id="crumb"></div>
+      <div class="scope-strip" id="scopeStrip"></div>
+    </div>
+
+    <div class="row tables" id="drillTables">
+      <div class="panel">
+        <h2>Region snapshot</h2>
+        <p class="desc">Aggregated over the selected window. Click a region to drill down; click again to clear.</p>
+        <table id="regionTable">
+          <thead><tr><th>Region</th><th>Calls</th><th>BOA</th><th>Avg wait</th><th>Over</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2 id="countryTitle">Port breakdown</h2>
+        <p class="desc" id="countryDesc">Busiest places in the selected window. Click one to link the whole dashboard to that port.</p>
+        <table id="countryTable">
+          <thead><tr><th id="breakdownHead">Port / Place</th><th>Calls</th><th>BOA</th><th>Avg wait</th><th>Over</th></tr></thead>
+          <tbody></tbody>
+        </table>
       </div>
     </div>
 
@@ -140,7 +187,7 @@
 
     <div class="panel">
       <h2>Country performance</h2>
-      <p class="desc">Top 12 countries by calls in the selected window. Same filters as the KPIs.</p>
+      <p class="desc">Top 12 countries by calls in the selected window; follows the region / country filters and the time window.</p>
       <div class="row" style="grid-template-columns:1fr 1fr;">
         <div>
           <div class="note" style="font-weight:700;color:var(--navy);margin-bottom:6px;">BOA rate by country</div>
@@ -150,25 +197,6 @@
           <div class="note" style="font-weight:700;color:var(--navy);margin-bottom:6px;">Average waiting time by country</div>
           <div class="chartbox" style="height:390px;"><canvas id="countryWaitChart"></canvas></div>
         </div>
-      </div>
-    </div>
-
-    <div class="row tables">
-      <div class="panel">
-        <h2>Region snapshot</h2>
-        <p class="desc">Aggregated over the selected window. Click a region to drill down.</p>
-        <table id="regionTable">
-          <thead><tr><th>Region</th><th>Calls</th><th>BOA</th><th>Avg wait</th><th>Over</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <div class="panel">
-        <h2 id="countryTitle">Country breakdown</h2>
-        <p class="desc" id="countryDesc">Select a region to see its countries. Country is derived from the UN/LOCODE of each call.</p>
-        <table id="countryTable">
-          <thead><tr><th>Country / Market</th><th>Calls</th><th>BOA</th><th>Avg wait</th><th>Over</th></tr></thead>
-          <tbody></tbody>
-        </table>
       </div>
     </div>
 
@@ -185,9 +213,10 @@
 
 <script>
 const $ = (s) => document.querySelector(s);
-let DATA = null, state = {gran:'month', region:'', country:'', range:'all'};
+let DATA = null, state = {gran:'month', region:'', country:'', port:'', drill:'ports', range:'all'};
 let trendChart = null, callsChart = null, boaCountryChart = null, waitCountryChart = null;
 
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function fmtInt(n){ return Math.round(n).toLocaleString('en-US'); }
 function fmt1(n){ return Number(n).toFixed(1); }
 function rateClass(r){ return r>=80?'good':(r>=50?'mid':'bad'); }
@@ -198,9 +227,28 @@ function m(rec){
           avg: calls? wait/calls : 0};
 }
 function scopeOf(){
+  if(state.port) return 'port:'+state.port;
   if(state.region && state.country) return 'country:'+state.region+'|'+state.country;
   if(state.region) return 'region:'+state.region;
   return 'overall';
+}
+function placeName(p){ return (DATA.meta.portNames && DATA.meta.portNames[p]) || p; }
+// Ports/places inside the current region & country, ranked by calls in the window.
+function portAgg(){
+  const M=DATA.meta, ports=(M.ports||Object.keys(M.portRegionMap||{}));
+  return ports.filter(p=>{
+    if(state.region && (M.portRegionMap[p]||'Unknown')!==state.region) return false;
+    if(state.country && (M.portCountryMap[p]||'Unspecified')!==state.country) return false;
+    return true;
+  }).map(p=>{
+    const x=aggregate(windowed(seriesOf('port:'+p,state.gran)));
+    return {port:p,name:placeName(p),calls:x.calls,rate:x.rate,avg:x.avg,over:x.over};
+  }).sort((a,b)=>b.calls-a.calls);
+}
+// Regions actually called in the current window (US etc. disappear when empty).
+function regionAgg(){
+  return DATA.meta.regions.map(r=>({region:r,...aggregate(windowed(seriesOf('region:'+r,state.gran)))}))
+    .filter(x=>x.calls>0);
 }
 function seriesOf(scope, gran){
   const arr=(DATA.series[scope] && DATA.series[scope][gran]) || [];
@@ -279,6 +327,38 @@ function renderKpis(){
     '<div class="meta">'+c.meta+'</div></div>').join('');
 }
 
+// Print the value on top of every bar (vertical bars) / at the bar end (horizontal).
+const valueLabels={
+  id:'valueLabels',
+  afterDatasetsDraw(chart,args,opts){
+    const {ctx,chartArea}=chart;
+    if(!chartArea) return;
+    const horiz=chart.options.indexAxis==='y';
+    const fmt=(typeof opts.fmt==='function')?opts.fmt:fmt1;
+    ctx.save();
+    ctx.font='700 10px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif';
+    ctx.fillStyle='#1f2d3d';
+    chart.data.datasets.forEach((ds,di)=>{
+      const meta=chart.getDatasetMeta(di);
+      if(meta.hidden) return;
+      meta.data.forEach((el,i)=>{
+        const v=ds.data[i];
+        if(v==null||!isFinite(v)) return;
+        const txt=String(fmt(v)), w=ctx.measureText(txt).width;
+        if(horiz){
+          ctx.textAlign='left'; ctx.textBaseline='middle';
+          ctx.fillText(txt, Math.min(el.x+5, chart.width-w-3), el.y);
+        }else{
+          ctx.textAlign='center'; ctx.textBaseline='bottom';
+          ctx.fillText(txt, Math.max(w/2+2, Math.min(el.x, chart.width-w/2-2)),
+                       Math.max(el.y-3, chartArea.top+10));
+        }
+      });
+    });
+    ctx.restore();
+  }
+};
+
 function chartOpts(){
   return {
     responsive:true, maintainAspectRatio:false,
@@ -311,72 +391,103 @@ function renderCharts(){
   ]},options:chartOpts()});
   callsChart=new Chart($('#callsChart'),{type:'bar',data:{labels,datasets:[
     {label:'Port calls',data:calls,backgroundColor:'#1F4E79',borderRadius:3,barPercentage:.72}
-  ]},options:{...common,scales:{...common.scales,
-    y:{beginAtZero:true,title:{display:true,text:'Calls',font:{size:10}},ticks:{font:{size:10}}}},
-    plugins:{...common.plugins,tooltip:{callbacks:{label:(c)=>'Calls: '+fmtInt(c.parsed.y)}}}}});
+  ]},plugins:[valueLabels],options:{...common,scales:{...common.scales,
+    y:{beginAtZero:true,grace:'18%',title:{display:true,text:'Calls',font:{size:10}},ticks:{font:{size:10}}}},
+    plugins:{...common.plugins,valueLabels:{fmt:fmtInt},
+      tooltip:{callbacks:{label:(c)=>'Calls: '+fmtInt(c.parsed.y)}}}}});
 }
 
 function cellRate(x){
   return '<td class="rate '+rateClass(x)+'">'+fmt1(x)+'%'+
          '<div class="minibar"><i style="width:'+Math.max(0,Math.min(100,x))+'%"></i></div></td>';
 }
+function rowHtml(name, x, attr, sel, code){
+  return '<tr'+(sel?' class="sel"':'')+' '+attr+'><td>'+esc(name)+
+    (code?'<span class="pcode">'+esc(code)+'</span>':'')+'</td><td>'+fmtInt(x.calls)+'</td>'+
+    cellRate(x.rate)+'<td>'+fmt1(x.avg)+' h</td><td>'+fmtInt(x.over)+'</td></tr>';
+}
 function renderTables(){
-  const regions=DATA.meta.regions;
-  const rows=regions.map(r=>{
-    const arr=windowed(seriesOf('region:'+r,state.gran));
-    const x=aggregate(arr);
-    const sel=state.region===r?' class="sel"':'';
-    return '<tr'+sel+' data-region="'+r+'"><td>'+r+'</td><td>'+fmtInt(x.calls)+'</td>'+
-      cellRate(x.rate)+'<td>'+fmt1(x.avg)+' h</td><td>'+fmtInt(x.over)+'</td></tr>';
-  });
-  $('#regionTable tbody').innerHTML=rows.join('');
-  $('#regionTable tbody').querySelectorAll('tr').forEach(tr=>{
+  const rows=regionAgg().map(x=>rowHtml(x.region,x,'data-region="'+x.region+'"',state.region===x.region));
+  $('#regionTable tbody').innerHTML=rows.join('') ||
+    '<tr><td colspan="5" class="empty">No calls in this window</td></tr>';
+  $('#regionTable tbody').querySelectorAll('tr[data-region]').forEach(tr=>{
     tr.onclick=()=>{
       const r=tr.dataset.region;
       state.region=(state.region===r?'':r);
-      state.country='';
-      syncSelects(); renderAll();
+      state.country=''; state.port='';
+      renderAll();
     };
   });
 
   const cbody=$('#countryTable tbody');
-  if(!state.region){
-    $('#countryTitle').textContent='Country breakdown';
-    $('#countryDesc').textContent='Select a region to see its countries. Country is derived from the UN/LOCODE of each call.';
-    cbody.innerHTML='<tr><td colspan="5" class="empty">Select a region to drill down</td></tr>';
+  if(state.drill==='countries'){
+    $('#breakdownHead').textContent='Country / Market';
+    $('#countryTitle').textContent=state.region?(state.region+' · countries'):'Country breakdown';
+    $('#countryDesc').textContent='Countries/markets inside the selected region, aggregated over the same window. Click one to link the dashboard.';
+    const keys=DATA.meta.countries.filter(k=>!state.region||k.startsWith(state.region+'|'));
+    const list=keys.map(k=>{
+      const c=k.split('|')[1], x=aggregate(windowed(seriesOf('country:'+k,state.gran)));
+      return {c,x};
+    }).filter(o=>o.x.calls>0).sort((a,b)=>b.x.calls-a.x.calls);
+    cbody.innerHTML=list.map(o=>rowHtml(o.c,o.x,'data-country="'+o.c+'"',state.country===o.c)).join('') ||
+      '<tr><td colspan="5" class="empty">No country data in this window</td></tr>';
+    cbody.querySelectorAll('tr[data-country]').forEach(tr=>{
+      tr.onclick=()=>{
+        state.country=(state.country===tr.dataset.country?'':tr.dataset.country);
+        state.port=''; renderAll();
+      };
+    });
     return;
   }
-  $('#countryTitle').textContent=state.region+' · countries';
-  $('#countryDesc').textContent='Countries/markets inside the selected region, aggregated over the same window.';
-  const keys=DATA.meta.countries.filter(k=>k.startsWith(state.region+'|'));
-  cbody.innerHTML=keys.map(k=>{
-    const c=k.split('|')[1], x=aggregate(windowed(seriesOf('country:'+k,state.gran)));
-    const sel=state.country===c?' class="sel"':'';
-    return '<tr'+sel+' data-country="'+c+'"><td>'+c+'</td><td>'+fmtInt(x.calls)+'</td>'+
-      cellRate(x.rate)+'<td>'+fmt1(x.avg)+' h</td><td>'+fmtInt(x.over)+'</td></tr>';
-  }).join('') || '<tr><td colspan="5" class="empty">No country data</td></tr>';
-  cbody.querySelectorAll('tr[data-country]').forEach(tr=>{
+
+  $('#breakdownHead').textContent='Port / Place';
+  $('#countryTitle').textContent=state.region?(state.region+' · ports / places'):'Busiest ports / places';
+  $('#countryDesc').textContent=state.region
+    ? 'Places inside the selected region (Shanghai, Nansha, Shekou …), same window. Click one to link the dashboard to that port.'
+    : 'Top 12 places in the selected window. Click a region on the left to see all places inside it.';
+  const list=portAgg().filter(x=>x.calls>0);
+  const shown=state.region?list:list.slice(0,12);
+  cbody.innerHTML=shown.map(x=>rowHtml(x.name,x,'data-port="'+x.port+'"',state.port===x.port,x.port)).join('') ||
+    '<tr><td colspan="5" class="empty">No port calls in this window</td></tr>';
+  cbody.querySelectorAll('tr[data-port]').forEach(tr=>{
     tr.onclick=()=>{
-      state.country=(state.country===tr.dataset.country?'':tr.dataset.country);
-      syncSelects(); renderAll();
+      state.port=(state.port===tr.dataset.port?'':tr.dataset.port);
+      renderAll();
     };
   });
 }
 
+function setOptions(sel, items, placeholder){
+  sel.innerHTML='<option value="">'+placeholder+'</option>'+items.map(x=>{
+    const o=document.createElement('option');
+    o.value=x.v; o.textContent=x.t; return o.outerHTML;
+  }).join('');
+}
 function syncSelects(){
-  $('#regionSel').value=state.region;
+  const rs=$('#regionSel');
+  setOptions(rs, regionAgg().map(x=>({v:x.region,t:x.region})), 'All regions');
+  rs.value=state.region;
+
   const cs=$('#countrySel');
-  cs.innerHTML='<option value="">All countries</option>';
   const keys=state.region?DATA.meta.countries.filter(k=>k.startsWith(state.region+'|')):[];
-  keys.forEach(k=>{
-    const c=k.split('|')[1], o=document.createElement('option');
-    o.value=c; o.textContent=c; cs.appendChild(o);
-  });
+  const countries=keys.map(k=>k.split('|')[1]).filter(c=>
+    aggregate(windowed(seriesOf('country:'+state.region+'|'+c,state.gran))).calls>0);
+  setOptions(cs,countries.map(c=>({v:c,t:c})),'All countries');
   cs.disabled=!state.region; cs.value=state.country;
+
+  const ps=$('#portSel');
+  const ports=portAgg().filter(x=>x.calls>0);
+  setOptions(ps,ports.map(x=>({v:x.port,t:x.name+' ('+x.port+')'})),'All ports');
+  ps.disabled=!state.region && !state.port; ps.value=state.port;
+
   const yf=$('#fromYear').value, yt=$('#toYear').value;
   const yr=yf===yt?yf:(yf+'–'+yt);
-  $('#scopeNote').textContent='Scope: '+(state.region?(state.region+(state.country?' / '+state.country:'')):'All regions')+
-    '  ·  '+yr+'  ·  '+state.gran+'ly  ·  '+sLabel();
+  const label=[state.region||'All regions', state.country, state.port?placeName(state.port):'']
+    .filter(Boolean).join(' / ');
+  $('#scopeNote').textContent='Scope: '+label+'  ·  '+yr+'  ·  '+state.gran+'ly  ·  '+sLabel();
+  $('#crumb').innerHTML='<b>'+label+'</b>'+
+    (state.port?' &nbsp;·&nbsp; '+state.port:'')+
+    ' &nbsp;·&nbsp; '+yr+' &nbsp;·&nbsp; '+sLabel();
   $('#coverage').textContent=fmtInt(aggregate(seriesOf(scopeOf(),state.gran)).calls)+' calls  ·  '+yr;
 }
 function sLabel(){
@@ -408,18 +519,20 @@ function portsServed(){
   list=[...new Set(list)];
   if(state.region) list=list.filter(p=>(DATA.meta.portRegionMap[p]||'Unknown')===state.region);
   if(state.country) list=list.filter(p=>(DATA.meta.portCountryMap[p]||'Unspecified')===state.country);
+  if(state.port) list=list.filter(p=>p===state.port);
   return list.length;
 }
 function renderCoverage(){
   const scope=scopeRangeLabel(windowed(seriesOf(scopeOf(), state.gran)));
   const ca=countryAgg().filter(x=>x.calls>0);
   const served=ca.length;
-  const total=ca.reduce((s,x)=>s+x.calls,0);
   const top=ca[0];
+  const busiest=portAgg().filter(x=>x.calls>0)[0];
   const cards=[
     {label:'Countries served',value:fmtInt(served),meta:'with calls in selected range',cls:'good'},
     {label:'Ports served',value:fmtInt(portsServed()),meta:'unique ports in selected years',cls:''},
-    {label:'Calls per country',value:served?fmt1(total/served):'0.0',meta:'average, selected range',cls:''},
+    {label:'Busiest port',value:busiest?busiest.name:'—',small:true,
+     meta:busiest?(fmtInt(busiest.calls)+' calls · '+fmt1(busiest.rate)+'% BOA'):'no data',cls:''},
     {label:'Top country by calls',value:top?top.country:'—',small:true,
      meta:top?(fmtInt(top.calls)+' calls · '+fmt1(top.rate)+'% BOA'):'no data',cls:'warn'}
   ];
@@ -433,7 +546,8 @@ function renderCountryCharts(){
   const top=countryAgg().filter(x=>x.calls>0).slice(0,12).reverse();
   const labels=top.map(x=>x.country);
   const base={responsive:true,maintainAspectRatio:false,indexAxis:'y',
-    plugins:{legend:{display:false},tooltip:{callbacks:{afterLabel:c=>{
+    layout:{padding:{right:38}},
+    plugins:{legend:{display:false},valueLabels:{fmt:fmt1},tooltip:{callbacks:{afterLabel:c=>{
       const x=top[c.dataIndex];
       return 'Calls: '+fmtInt(x.calls)+' · BOA: '+fmt1(x.rate)+'% · Avg wait: '+fmt1(x.avg)+' h';
     }}}},
@@ -444,14 +558,21 @@ function renderCountryCharts(){
   if(waitCountryChart) waitCountryChart.destroy();
   boaCountryChart=new Chart($('#countryBoaChart'),{type:'bar',data:{labels,datasets:[
     {label:'BOA rate (%)',data:top.map(x=>x.rate),backgroundColor:'#0f9b8e',borderRadius:3,barPercentage:.72}
-  ]},options:{...base,scales:{...base.scales,
+  ]},plugins:[valueLabels],options:{...base,scales:{...base.scales,
     x:{...base.scales.x,max:100,title:{display:true,text:'BOA rate (%)',font:{size:10}}}}}});
   waitCountryChart=new Chart($('#countryWaitChart'),{type:'bar',data:{labels,datasets:[
     {label:'Avg wait (h)',data:top.map(x=>x.avg),backgroundColor:'#e08b2c',borderRadius:3,barPercentage:.72}
-  ]},options:{...base,scales:{...base.scales,
+  ]},plugins:[valueLabels],options:{...base,scales:{...base.scales,
     x:{...base.scales.x,title:{display:true,text:'Average wait (hours)',font:{size:10}}}}}});
 }
-function renderAll(){ renderKpis(); renderCoverage(); renderCharts(); renderCountryCharts(); renderTables(); syncSelects(); }
+function renderScopeStrip(){
+  const x=aggregate(windowed(seriesOf(scopeOf(),state.gran)));
+  $('#scopeStrip').innerHTML=[
+    ['Port calls',fmtInt(x.calls)],['BOA rate',fmt1(x.rate)+'%'],
+    ['Avg waiting time',fmt1(x.avg)+' h'],['Over-threshold calls',fmtInt(x.over)]
+  ].map(p=>'<div><span>'+p[0]+'</span><b>'+p[1]+'</b></div>').join('');
+}
+function renderAll(){ renderKpis(); renderCoverage(); renderCharts(); renderCountryCharts(); renderTables(); renderScopeStrip(); syncSelects(); }
 
 function renderMeta(){
   const M=DATA.meta;
@@ -494,19 +615,23 @@ function init(){
       b.classList.add('on'); state.gran=b.dataset.g; renderAll();
     };
   });
-  $('#regionSel').onchange=e=>{state.region=e.target.value;state.country='';renderAll();};
-  $('#countrySel').onchange=e=>{state.country=e.target.value;renderAll();};
+  $('#regionSel').onchange=e=>{state.region=e.target.value;state.country='';state.port='';renderAll();};
+  $('#countrySel').onchange=e=>{state.country=e.target.value;state.port='';renderAll();};
+  $('#portSel').onchange=e=>{state.port=e.target.value;renderAll();};
   $('#rangeSel').onchange=e=>{state.range=e.target.value==='all'?'all':Number(e.target.value);renderAll();};
+  $('#drillSeg').querySelectorAll('button').forEach(b=>{
+    b.onclick=()=>{
+      $('#drillSeg').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on'); state.drill=b.dataset.d; renderTables();
+    };
+  });
   renderMeta();
-  $('#regionSel').innerHTML='<option value="">All regions</option>'+DATA.meta.regions.map(r=>{
-    const o=document.createElement('option');o.value=r;o.textContent=r;return o;
-  }).reduce((h,o)=>h+o.outerHTML,'');
   $('#loading').style.display='none';
   $('#app').style.display='block';
   renderAll();
 }
 
-fetch('region_dashboard_data.json?v=20261221c')
+fetch('region_dashboard_data.json?v=20261222a')
   .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
   .then(d=>{DATA=d;init();})
   .catch(e=>{$('#loading').textContent='Could not load data: '+e.message;});
