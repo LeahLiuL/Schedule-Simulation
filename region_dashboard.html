@@ -37,6 +37,10 @@
   .kpi .meta{font-size:11px;color:var(--muted);}
   .kpi .bar{position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--navy);}
   .kpi.good .bar{background:var(--teal);} .kpi.warn .bar{background:var(--amber);}
+  .kpi-title{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;
+             color:var(--navy-dark);margin:0 0 8px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}
+  .kpi-title span{font-size:10px;font-weight:600;letter-spacing:.2px;text-transform:none;color:var(--muted);}
+  .kpi-title.bunker{color:#0b7d71;}
   .delta{font-weight:700;} .delta.up{color:var(--red);} .delta.down{color:var(--green);}
   .delta.flat{color:var(--muted);}
   .controls{display:flex;flex-wrap:wrap;align-items:center;gap:14px;}
@@ -106,7 +110,13 @@
   <div id="loading" class="loading">Loading performance data&hellip;</div>
   <div id="app" style="display:none;">
 
+    <div class="kpi-title">Operational performance</div>
     <div class="row kpis" id="kpis"></div>
+
+    <div class="kpi-title bunker">Bunkering <span>actual bunkering only · quantities (MT) · no price/cost data · global bunker log</span></div>
+    <div class="row kpis" id="bunkerCards"></div>
+
+    <div class="kpi-title">Coverage</div>
     <div class="row kpis" id="coverageCards" style="margin-bottom:16px;"></div>
 
     <div class="panel">
@@ -197,11 +207,7 @@
       <div class="drill-head">
         <div>
           <h2>Bunker uplift (加油量)</h2>
-          <p class="desc" style="margin-bottom:0;">Weekly / monthly bunkered quantity (MT) and the ports where bunkering took place. &nbsp;<b>Price and cost data are excluded (confidential).</b></p>
-        </div>
-        <div class="seg" id="bunkerGranSeg">
-          <button data-bg="week">Weekly</button>
-          <button data-bg="month" class="on">Monthly</button>
+          <p class="desc" style="margin-bottom:0;">Bunkered quantity (MT) and bunkering ports, following the Weekly / Monthly / Yearly selector above. &nbsp;<b>Price and cost data are excluded (confidential).</b></p>
         </div>
       </div>
       <div class="scope-strip" id="bunkerStrip" style="margin-bottom:12px;"></div>
@@ -234,7 +240,7 @@
 
 <script>
 const $ = (s) => document.querySelector(s);
-let DATA = null, BUNKER = null, state = {gran:'month', bunkerGran:'month', region:'', country:'', port:'', drill:'ports'};
+let DATA = null, BUNKER = null, state = {gran:'month', region:'', country:'', port:'', drill:'ports'};
 let trendChart = null, callsChart = null, boaCountryChart = null, waitCountryChart = null, bunkerChart = null;
 
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -619,29 +625,79 @@ function renderCountryCharts(){
     x:{...base.scales.x,title:{display:true,text:'Average wait (hours)',font:{size:10}}}}}});
 }
 // Bunker uplift section: aggregated fuel quantities only, no price/cost data.
+// Daily buckets let the top bunker KPIs follow the exact Date from / to range,
+// while the chart below follows the Weekly / Monthly / Yearly granularity.
 function fmtMT(v){ return Number(v).toLocaleString('en-US',{maximumFractionDigits:0}); }
+function bunkerRange(){
+  const {from,to}=dateRange();
+  return ((BUNKER&&BUNKER.day)||[]).filter(r=>(!from||r[0]>=from)&&(!to||r[0]<=to));
+}
+function bunkerPortsInRange(){
+  const keys=new Set(bunkerRange().map(r=>r[0]));
+  return (BUNKER.ports||[]).map(p=>{
+    let q=0,c=0;
+    (p.day||[]).forEach(r=>{ if(keys.has(r[0])){ q+=r[1]; c+=r[2]; } });
+    return {port:p.port,qty:q,calls:c};
+  }).filter(x=>x.qty>0).sort((a,b)=>b.qty-a.qty);
+}
+function bunkerDateLabel(){
+  const {from,to}=dateRange();
+  const name={week:'Weekly',month:'Monthly',year:'Yearly'}[state.gran]||state.gran;
+  return name+' · '+from+' → '+to;
+}
+function renderBunkerCards(){
+  const box=$('#bunkerCards'), rows=bunkerRange(), scope=bunkerDateLabel();
+  if(!rows.length){
+    box.innerHTML='<div class="panel kpi" style="grid-column:1/-1;"><div class="label">Bunkering</div>'+
+      '<div class="value sm">No bunkering records in this range</div>'+
+      '<div class="scope">'+scope+'</div>'+
+      '<div class="meta">Bunker log starts '+((BUNKER&&BUNKER.day&&BUNKER.day[0])?BUNKER.day[0][0]:'—')+'</div></div>';
+    return;
+  }
+  const qty=rows.reduce((a,r)=>a+r[1],0), calls=rows.reduce((a,r)=>a+r[2],0);
+  const ports=bunkerPortsInRange(), top=ports[0];
+  const portCalls=aggregate(rangeSeries(scopeOf())).calls;
+  const cards=[
+    {label:'Bunkered quantity', value:fmtMT(qty)+' MT', cls:'good',
+     meta:portCalls?fmt1(qty/portCalls)+' MT per port call':'—'},
+    {label:'Bunkering calls', value:fmtInt(calls), cls:'',
+     meta:portCalls?fmt1(calls/portCalls*100)+'% of '+fmtInt(portCalls)+' port calls':'—'},
+    {label:'Bunkering ports', value:fmtInt(ports.length), cls:'warn',
+     meta:top?(top.port+' · '+fmtMT(top.qty)+' MT ('+fmt1(top.qty/qty*100)+'%)'):'—'},
+    {label:'Avg qty / bunkering', value:fmt1(calls?qty/calls:0)+' MT', cls:'',
+     meta:fmtInt(rows.length)+' days with bunkering'}
+  ];
+  box.innerHTML=cards.map(c=>
+    '<div class="panel kpi '+c.cls+'"><div class="bar"></div>'+
+    '<div class="label">'+c.label+'</div><div class="value">'+c.value+'</div>'+
+    '<div class="scope">'+scope+'</div>'+
+    '<div class="meta">'+c.meta+'</div></div>').join('');
+}
 function bunkerWindow(){
-  const arr=(BUNKER && BUNKER[state.bunkerGran])||[];
-  return arr.slice(-12);
+  const g=state.gran, cut=dateRange().to||DATA.meta.sourceDate;
+  // Same window rule as trendSeries(): last 12 weeks / 12 months / all years up to `to`.
+  const arr=((BUNKER&&BUNKER[g])||[]).filter(r=>periodStart(r[0],g)<=cut);
+  const n=TREND_WINDOWS[g];
+  return n?arr.slice(-n):arr;
 }
 function renderBunker(){
   if(!BUNKER) return;
-  const win=bunkerWindow();
+  const g=state.gran, win=bunkerWindow();
   const keys=new Set(win.map(r=>r[0]));
   const qty=win.map(r=>r[1]), calls=win.map(r=>r[2]);
   const total=qty.reduce((a,b)=>a+b,0), nCalls=calls.reduce((a,b)=>a+b,0);
-  const unit=state.bunkerGran==='week'?'weeks':'months';
+  const unit=g==='month'?'months':(g==='week'?'weeks':'years');
   const span=win.length?win[0][0]+' → '+win[win.length-1][0]:'no data';
   const rows=(BUNKER.ports||[]).map(p=>{
     let q=0,c=0;
-    (p[state.bunkerGran]||[]).forEach(r=>{ if(keys.has(r[0])){ q+=r[1]; c+=r[2]; } });
+    (p[g]||[]).forEach(r=>{ if(keys.has(r[0])){ q+=r[1]; c+=r[2]; } });
     return {port:p.port,qty:q,calls:c,share:total?q/total*100:0};
   }).filter(x=>x.qty>0).sort((a,b)=>b.qty-a.qty);
   $('#bunkerStrip').innerHTML=[
     ['Bunkered qty',fmtMT(total)+' MT'],['Bunkering calls',fmtInt(nCalls)],
-    ['Ports used',fmtInt(rows.length)],['Window','last '+win.length+' '+unit]
+    ['Ports used',fmtInt(rows.length)],['Window',g==='year'?'all years':'last '+win.length+' '+unit]
   ].map(x=>'<div><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('');
-  $('#bunkerChartTitle').textContent=(state.bunkerGran==='week'?'Weekly':'Monthly')+
+  $('#bunkerChartTitle').textContent=(g==='week'?'Weekly':(g==='month'?'Monthly':'Yearly'))+
     ' bunkered quantity (MT) · '+span;
   const c={
     responsive:true,maintainAspectRatio:false,
@@ -655,7 +711,7 @@ function renderBunker(){
   };
   if(bunkerChart) bunkerChart.destroy();
   bunkerChart=new Chart($('#bunkerChart'),{type:'bar',data:{labels:win.map(r=>r[0]),datasets:[
-    {label:'Bunkered qty (MT)',data:qty,backgroundColor:'#1F4E79',borderRadius:3,barPercentage:.72}
+    {label:'Bunkered qty (MT)',data:qty,backgroundColor:'#0f9b8e',borderRadius:3,barPercentage:.72}
   ]},plugins:[valueLabels],options:c});
   $('#bunkerPortTable tbody').innerHTML=rows.slice(0,12).map(x=>
     '<tr><td>'+esc(x.port)+'</td><td>'+fmtInt(x.calls)+'</td><td>'+fmtMT(x.qty)+
@@ -675,7 +731,7 @@ function renderScopeStrip(){
     ['Avg waiting time',fmt1(x.avg)+' h'],['Over-threshold calls',fmtInt(x.over)]
   ].map(p=>'<div><span>'+p[0]+'</span><b>'+p[1]+'</b></div>').join('');
 }
-function renderAll(){ renderKpis(); renderCoverage(); renderCharts(); renderCountryCharts(); renderTables(); renderScopeStrip(); renderBunker(); syncSelects(); }
+function renderAll(){ renderKpis(); renderBunkerCards(); renderCoverage(); renderCharts(); renderCountryCharts(); renderTables(); renderScopeStrip(); renderBunker(); syncSelects(); }
 
 function renderMeta(){
   const M=DATA.meta;
@@ -730,12 +786,6 @@ function init(){
       b.classList.add('on'); state.drill=b.dataset.d; renderTables();
     };
   });
-  $('#bunkerGranSeg').querySelectorAll('button').forEach(b=>{
-    b.onclick=()=>{
-      $('#bunkerGranSeg').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
-      b.classList.add('on'); state.bunkerGran=b.dataset.bg; renderBunker();
-    };
-  });
   renderMeta();
   $('#loading').style.display='none';
   $('#app').style.display='block';
@@ -746,8 +796,8 @@ function loadJson(url){
   return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
 }
 Promise.all([
-  loadJson('region_dashboard_data.json?v=20261222g'),
-  loadJson('bunker_data.json?v=20261222g')
+  loadJson('region_dashboard_data.json?v=20261225a'),
+  loadJson('bunker_data.json?v=20261225a')
 ]).then(([d,b])=>{DATA=d;BUNKER=b;init();})
   .catch(e=>{$('#loading').textContent='Could not load data: '+e.message;});
 </script>
