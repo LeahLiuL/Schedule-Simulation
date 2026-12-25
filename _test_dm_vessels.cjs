@@ -83,7 +83,7 @@ function check(label, cond, extra) {
 api.render('');
 const shipRows = (lastHTML.match(/data-ship=/g) || []).length;
 const tierRowsDefault = (lastHTML.match(/dm-tier-row/g) || []).length;
-check('one row per ship (106 codes - 25 no-fuel = 81 visible)', shipRows === 81, 'got ' + shipRows);
+check('one row per ship (107 codes - 25 no-fuel = 82 visible)', shipRows === 82, 'got ' + shipRows);
 check('tiers collapsed by default', tierRowsDefault === 0, 'got ' + tierRowsDefault);
 check('no "No vessels found"', !lastHTML.includes('No vessels found'));
 // CZBM / MYTJ gained fuel data from the 2026-11-27 Excel; only these remain zero-fuel.
@@ -137,7 +137,7 @@ check('delete tier restores count', VESSELS_DATA.filter(v=>v.code==='CUHC').leng
 api.delShip('BIBK');
 check('whole ship deleted', !VESSELS_DATA.some(v=>v.code==='BIBK'));
 api.render('');
-check('ship count drops to 80', (lastHTML.match(/data-ship=/g)||[]).length === 80);
+check('ship count drops to 81', (lastHTML.match(/data-ship=/g)||[]).length === 81);
 
 // 9. add new vessel unique code + expanded
 api.addShip();
