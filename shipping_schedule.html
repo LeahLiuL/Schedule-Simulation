@@ -4119,8 +4119,13 @@ function _getParticularField(vesselName, fieldLabel){
   // Find the column matching the vessel name (exact or partial)
   // Column keys in particular CSV are vessel names
   const keys = Object.keys(row);
-  // Exact match
-  if(row[vesselName] !== undefined) return parseFloat(row[vesselName]) || 0;
+  // Exact match (case / spacing insensitive, avoids e.g. HONG DA XIN 688 -> 728)
+  const norm = s => String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const target = norm(vesselName);
+  if(row[vesselName] !== undefined && String(row[vesselName]).trim() !== '') return parseFloat(row[vesselName]) || 0;
+  for(const k of keys){
+    if(k && norm(k) === target && String(row[k]||'').trim() !== '') return parseFloat(row[k]) || 0;
+  }
   // Partial match (vessel name might differ slightly)
   for(const k of keys){
     if(k && String(k).toUpperCase().includes(vesselName.toUpperCase().split(' ')[0])){
