@@ -876,7 +876,7 @@ section.view.nv-view[hidden] { display:none; }
   <!-- China export voyage statistics: same rule as the monthly stats script,
        computed in-browser from the raw feed so the current CSV is always used. -->
   <div class="nv-panel ce-panel" id="cePanel">
-    <div class="nv-panel-h"><span>&#127468;&#127463; 中国出口航次统计 / China Export Voyages</span><small>按实际离港月份 · 可导出 Excel</small></div>
+    <div class="nv-panel-h"><span>&#127468;&#127463; 中国出口航次统计 / China Export Voyages</span><small>按实际离港月份 · 跟随上方时间窗口 · 可导出 Excel</small></div>
     <div class="nv-ctl">
       <label>Month</label><input type="month" id="ce_month" onchange="ceRender(true)" />
       <label>Scope</label>
@@ -1576,7 +1576,7 @@ function nvRenderActive(){
   try{
     if(NV.active==='nv-full') nvRenderFull();
     else if(NV.active==='nv-wait') nvRenderWait();
-    else if(NV.active==='nv-calls'){ nvRenderCalls(); ceRender(); }
+    else if(NV.active==='nv-calls'){ ceSyncMonthToWindow(); nvRenderCalls(); ceRender(); }
     else if(NV.active==='nv-prod') nvRenderProd();
   }catch(e){ console.error('[nv] render failed',e); }
 }
@@ -2011,7 +2011,10 @@ function nvBuildSheetPicker(){
   VC_SHEET_DEFS.forEach(d=>{ h+=item(d.id,d.name); });
   h+=grp('中国出口航次统计 / China Export','ce');
   h+='<div class="nv-sheetsub">汇总 · CUL 航次明细 · Partner 航次明细 · 起运港与流向 · 口径说明 (5 sheets)</div>';
-  h+=item('china_export','中国出口航次统计（按当前 Month / Scope）');
+  const cm=document.getElementById('ce_month'), cs=document.getElementById('ce_scope');
+  const cmLabel=(cm&&cm.value)||ceDefaultMonth();
+  const csLabel=(cs&&cs.value==='include')?'含 Type O':'剔除 Type O';
+  h+=item('china_export','中国出口航次统计（'+cmLabel+' · '+csLabel+'）');
   h+='<div class="nv-sheetfoot"><button onclick="nvSheetPickSetAll(true)">All</button><button onclick="nvSheetPickSetAll(false)">None</button>'
     +'<button class="go" id="nv_sheetpick_go" onclick="nvExportCallsPicked()">Export</button></div>';
   dd.innerHTML=h;
@@ -2274,6 +2277,20 @@ function ceDefaultMonth(){
   const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
   return d.getFullYear()+'-'+cePad(d.getMonth()+1);
 }
+/* Keep the China export statistics month in sync with the Vessel Calls date
+   window, so changing From / To / Default window / YTD / 1M / 3M / All also
+   changes the month that the export dropdown writes.  If the window extends
+   into a future month from today or earlier, clamp to the current month;
+   fully future windows are respected as-is. */
+function ceSyncMonthToWindow(){
+  const mEl=document.getElementById('ce_month'); if(!mEl) return;
+  const from=nvVal('nvc_from'), to=nvVal('nvc_to');
+  const d=new Date(), cur=d.getFullYear()+'-'+cePad(d.getMonth()+1);
+  let m=(to||from||'').slice(0,7);
+  if(!/^\d{4}-\d{2}$/.test(m)) m=cur;
+  if(m>cur && from && from.slice(0,7)<=cur) m=cur;
+  if(mEl.value!==m) mEl.value=m;
+}
 function ceGetData(month, includeO, force){
   const key=[month,includeO?'1':'0',RAW_CSV_TEXT.length,Object.keys(LANES).length,
     DATA_UPDATED?DATA_UPDATED.getTime():0].join('|');
@@ -2329,12 +2346,14 @@ function ceRender(force){
   const dn=document.getElementById('ce_detail_note');
   if(dn) dn.textContent=D.detail.length.toLocaleString('en-US')+' rows; table shows up to 500, Excel contains all';
   const note=document.getElementById('ce_note');
-  if(note) note.innerHTML='<b>独立统计，不受上方 Vessel Calls 筛选影响。</b> 出口 = 中国港（CN）离港且下一挂靠港非中国；航次记录断档时用<b>同船下一港</b>补齐（≤45 天，'
+  if(note) note.innerHTML='<b>月份跟随上方 Vessel Calls 时间窗口（也可在 Month 手动指定）；仅按实际离港月份统计，不受 Operator / Terminal 等其他筛选影响。</b> 出口 = 中国港（CN）离港且下一挂靠港非中国；航次记录断档时用<b>同船下一港</b>补齐（≤45 天，'
     +S.next_vessel+' 次）。按 <b>实际离港时间 departure</b> 归属月份；CUL = operator 为 CUL，其余为 Partner；TBN 占位船 '
     +S.tbn_records+' 次不计。'+(S.exclude_o?'已剔除 Service Type O：'+S.dropped_by_o+' 次（'+S.before_o+' → '+S.records+'）。':'含全部航线（可按 Type 筛选）。')
     +' 数据源 bi_vessel_departure.csv（截至 '+S.source_updated+'，'+S.raw_count.toLocaleString('en-US')+' 行）；Excel 与当前月份/范围一致。';
   const chip=document.getElementById('ce_chip');
   if(chip) chip.textContent=D.detail.length+' exits · '+S.vessels+' vessels · '+S.source_updated;
+  const dd=document.getElementById('nv_coldd_sheetpick');
+  if(dd && dd.classList.contains('open')) nvBuildSheetPicker();
 }
 /* ===== Exact-format XLSX writer for the China-export report =====
    Reproduces the workbook rendered by china-export-stats/mk_month_xlsx.py:
