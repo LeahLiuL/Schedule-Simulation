@@ -1,4 +1,8 @@
 from_port,to_port,distance_nm,source
+CNNGB,JPTYO,1030,manual
+JPNGO,CNNGB,918,manual
+JPYOK,JPNGO,201,manual
+JPTYO,JPYOK,18,manual
 IDJKT,CNNAS,1801,manual
 CNSHK,IDJKT,1802,manual
 IDSUB,CNSHA,2530,manual
