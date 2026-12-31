@@ -12745,6 +12745,10 @@ function handleImportExcel(input){
 .opex-src.similar { background:#ffedd5; color:#9a3412; }
 .opex-src.warn { background:#fee2e2; color:#991b1b; }
 .opex-inp { width:52px; padding:2px 4px; border:1px solid #cbd5e1; border-radius:3px; font-size:11px; text-align:right; }
+.opex-speed-cell { display:inline-flex; align-items:center; gap:2px; justify-content:flex-end; }
+.opex-speed-inp { width:66px; min-width:0; flex:0 0 66px; appearance:textfield; -moz-appearance:textfield; padding:2px 5px; }
+.opex-speed-inp::-webkit-inner-spin-button, .opex-speed-inp::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+.opex-speed-reset { cursor:pointer; color:#1a73e8; font-size:11px; font-weight:700; padding:0 2px; }
 .opex-checklist { max-height:420px; overflow:auto; display:grid; grid-template-columns:1fr; gap:1px; font-size:11px; padding-right:2px; }
 .opex-checklist label { display:flex; align-items:center; gap:6px; cursor:pointer; padding:4px 5px; border-radius:4px; white-space:nowrap; overflow:hidden; }
 .opex-checklist label:hover { background:#f1f5f9; }
@@ -12780,7 +12784,8 @@ const OPEX_STATE = {
   rotation: [],          // editable baseline port list [{code, terminal, terminalName}]
   variants: [],          // saved rotation variants (editRotation mode)
   scenarios: [],         // computed scenario results
-  portOverrides: {}      // 'PORT|TERM' -> {waitHrs, stayHrs}
+  portOverrides: {},     // 'PORT|TERM' -> {waitHrs, stayHrs}
+  speedOverrides: {}     // scenario id -> kn (edited in comparison table)
 };
 const OPEX_MAIN_LANES = ['ST3','AEM','REX','AM1','RES','ST1','NP2','CST','IMR'];
 
@@ -13094,6 +13099,16 @@ function opexBuildScenarios(){
     }));
   }
 
+  // Re-apply per-scenario speed overrides set in the comparison table
+  defs.forEach(d => {
+    const ov = OPEX_STATE.speedOverrides[d.id];
+    if(ov != null){
+      const si = opexSpeedInfo(d.vesselCode);
+      d.speed = Math.min(Math.max(ov, si.min || 5), si.max || 25);
+      if(d.isBaseline) OPEX_STATE.speed = d.speed;
+    }
+  });
+
   OPEX_STATE.scenarios = defs.map(opexComputeScenario).filter(Boolean);
   if(OPEX_STATE.scenarios.length){
     const base = OPEX_STATE.scenarios.find(s=>s.isBaseline) || OPEX_STATE.scenarios[0];
@@ -13113,6 +13128,35 @@ function opexRecalcAll(){
     }
   });
   opexRenderAll();
+}
+
+// Speed edited directly in the Scenario Comparison table
+function opexEditScenarioSpeed(i, val){
+  const sc = OPEX_STATE.scenarios[i];
+  if(!sc) return;
+  const si = opexSpeedInfo(sc.vesselCode);
+  const lo = si.min || 5, hi = si.max || 25;
+  let n = parseFloat(val);
+  if(!isFinite(n)) n = sc.speed;
+  n = Math.round(Math.min(Math.max(n, lo), hi) * 10) / 10;
+  sc.speed = n;
+  OPEX_STATE.speedOverrides[sc.id] = n;
+  if(sc.isBaseline){
+    OPEX_STATE.speed = n;
+    OPEX_STATE.speedManual = true;
+    const inp = document.getElementById('opexSpeed');
+    if(inp) inp.value = n.toFixed(1);
+  }
+  opexRecalcAll();
+}
+
+function opexResetScenarioSpeed(i){
+  const sc = OPEX_STATE.scenarios[i];
+  if(!sc) return;
+  delete OPEX_STATE.speedOverrides[sc.id];
+  sc.speed = sc.isBaseline ? (OPEX_STATE.speed || opexSpeedInfo(sc.vesselCode).default)
+                           : opexSpeedInfo(sc.vesselCode).default;
+  opexRecalcAll();
 }
 
 function opexRenderSpeedMetaSelected(){
@@ -13286,9 +13330,9 @@ function opexRenderCompare(){
   const scs = OPEX_STATE.scenarios;
   if(!scs.length){ box.innerHTML = ''; return; }
   let html = '<div class="opex-title"><span>📈 Scenario Comparison · ' + scs.length + ' scenarios</span>' +
-    '<span class="opex-note">Δ vs Baseline · red = higher cost, green = lower cost</span></div>' +
+    '<span class="opex-note">Δ vs Baseline · red = higher cost, green = lower cost · speed editable (↺ = restore TCD)</span></div>' +
     '<div style="overflow:auto;"><table class="opex-tbl"><thead><tr>' +
-    '<th>Scenario</th><th>Lane</th><th class="opex-num">Speed</th><th class="opex-num">Fuel $</th>' +
+    '<th>Scenario</th><th>Lane</th><th class="opex-num" title="Editable · clamped to each vessel TCD speed range">Speed ✎</th><th class="opex-num">Fuel $</th>' +
     '<th class="opex-num">Hire $</th><th class="opex-num">PTX $</th><th class="opex-num">OPEX $</th>' +
     '<th class="opex-num">Δ $</th><th class="opex-num">Δ %</th><th class="opex-num">$/day</th>' +
     '<th class="opex-num">Max TEU</th><th class="opex-num">Suggested BSA</th><th>Source</th>' +
@@ -13301,7 +13345,14 @@ function opexRenderCompare(){
     const ptxSrc = s.directPtx ? s.directPtx + ' direct' : (s.similarPtx ? s.similarPtx + ' similar' : '');
     html += '<tr class="' + (s.isBaseline?'opex-base':'') + '" onclick="opexSelectScenario(' + i + ')" style="cursor:pointer;">' +
       '<td><strong>' + s.label + '</strong></td><td>' + s.lane + '</td>' +
-      '<td class="opex-num">' + s.speed.toFixed(1) + '</td>' +
+      '<td class="opex-num"><span class="opex-speed-cell">' +
+        '<input class="opex-inp opex-speed-inp" type="number" step="0.1" value="' + s.speed.toFixed(1) +
+        '" title="' + opexSpeedInfo(s.vesselCode).min.toFixed(1) + '–' + opexSpeedInfo(s.vesselCode).max.toFixed(1) + ' kn (TCD range)"' +
+        (OPEX_STATE.speedOverrides[s.id] != null ? ' style="border-color:#1a73e8;background:#eff6ff;"' : '') +
+        ' onchange="opexEditScenarioSpeed(' + i + ',this.value)"/>' +
+        (OPEX_STATE.speedOverrides[s.id] != null ?
+          '<span class="opex-speed-reset" title="Restore TCD default" onclick="opexResetScenarioSpeed(' + i + ')">↺</span>' : '') +
+      '</span></td>' +
       '<td class="opex-num">' + fmtUSD(s.fuel) + '</td>' +
       '<td class="opex-num">' + (s.hireDaily ? fmtUSD(s.hire) : '<span style="color:#b45309;">N/A</span>') + '</td>' +
       '<td class="opex-num">' + fmtUSD(s.ptx) + '</td>' +

@@ -149,6 +149,13 @@ ok(sc2.total > before, 'Editing wait time increases OPEX');
 ok(sc2.rows[0].timeSource !== sc.rows[0].timeSource, 'Override marked as Manual');
 delete OPEX_STATE.portOverrides[key];
 
+// Per-scenario speed editing in the comparison table
+ok(typeof opexEditScenarioSpeed === 'function' && typeof opexResetScenarioSpeed === 'function',
+   'Per-scenario speed editing / reset available');
+ok(Object.prototype.hasOwnProperty.call(OPEX_STATE, 'speedOverrides'), 'Speed overrides persisted in OPEX_STATE');
+const scSlow = opexComputeScenario({...sc, speed: Math.max(opexSpeedInfo('CUHP').min, sc.speed - 3)});
+ok(scSlow && isFinite(scSlow.total) && scSlow.total !== sc.total, 'Changing speed recomputes scenario costs');
+
 // Best Model / capacity fields present
 const bm = opexBestModelFields('CUHP');
 ok(bm.maxTeu !== '' || bm.bsa !== '', 'Best Model TEU/BSA available for CUHP');
