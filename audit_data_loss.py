@@ -59,9 +59,12 @@ KNOWN_RENAMES = {
         "STBL": "STBE",       # STAR BLESSING: 与 Port Charges 一致
         "KRCB": "KRCL",       # KR CELEBES: 历史无账单，保留 Actual 超集
         "LHMN": "LAHM",       # LOA HARMONY: 数据完全相同
+        "CXBY": "XBYA",       # XIN BIN YUAN: Allegro 船码
     },
     "port": {"EGSUE": "EGSUZ"},
-    "vesselinfo": {},
+    "vesselinfo": {
+        "EVERLASTING HARVEST": "THE HARMONY",  # Allegro 船名
+    },
 }
 
 # 明确垃圾 token（冲突标记/纯数字/表头残留/已 revert 的垃圾码），绝不视为实体
