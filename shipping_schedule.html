@@ -1606,34 +1606,40 @@
 
 <!-- TAB 6: OPEX Scenario Comparison -->
 <div class="tab-content" id="tabOpex" style="flex-direction:column;height:calc(100vh - 60px);overflow:auto;padding:12px 16px;background:#f4f6f9;font-size:12px;">
-  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #dce3ec;border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-    <strong style="font-size:14px;color:#1a3a5c;white-space:nowrap;">📊 OPEX Comparison</strong>
-    <span style="color:#d0d7e2;">|</span>
-    <span style="font-weight:600;color:#44546a;">Mode</span>
-    <div class="opex-seg" id="opexModeSeg">
-      <button type="button" class="opex-seg-btn active" data-mode="multiVessel" onclick="opexSetMode('multiVessel')">Multi-vessel</button>
-      <button type="button" class="opex-seg-btn" data-mode="multiRoute" onclick="opexSetMode('multiRoute')">Multi-route</button>
-      <button type="button" class="opex-seg-btn" data-mode="editRotation" onclick="opexSetMode('editRotation')">Edit rotation</button>
+  <div class="opex-toolbar">
+    <div class="opex-toolbar-row">
+      <strong style="font-size:14px;color:#1a3a5c;white-space:nowrap;">📊 OPEX Comparison</strong>
+      <span class="opex-divider"></span>
+      <label>Mode</label>
+      <div class="opex-seg" id="opexModeSeg">
+        <button type="button" class="opex-seg-btn active" data-mode="multiVessel" onclick="opexSetMode('multiVessel')">Multi-vessel</button>
+        <button type="button" class="opex-seg-btn" data-mode="multiRoute" onclick="opexSetMode('multiRoute')">Multi-route</button>
+        <button type="button" class="opex-seg-btn" data-mode="editRotation" onclick="opexSetMode('editRotation')">Edit rotation</button>
+      </div>
+      <div class="opex-actions">
+        <button type="button" class="opex-btn-primary" onclick="opexBuildScenarios()">▶ Run</button>
+        <button type="button" class="opex-btn-ghost" onclick="opexSyncFromVessels()" title="Re-read speed tiers from Data Manager / vessels.csv">↻ Sync Data Manager</button>
+        <button type="button" class="opex-btn-ghost" onclick="opexExportCsv()">⬇ Export CSV</button>
+      </div>
     </div>
-    <span style="color:#d0d7e2;">|</span>
-    <label style="font-weight:600;color:#44546a;">Lane</label>
-    <select id="opexLaneSel" onchange="opexOnLaneChange()" style="padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;min-width:130px;"></select>
-    <label style="font-weight:600;color:#44546a;">Vessel</label>
-    <select id="opexVesselSel" onchange="opexOnVesselChange()" style="padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;min-width:170px;"></select>
-    <label style="font-weight:600;color:#44546a;">Speed (kn)</label>
-    <input type="number" id="opexSpeed" step="0.1" min="5" max="25" onchange="opexOnSpeedChange()" style="width:66px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"/>
-    <span id="opexSpeedMeta" style="font-size:11px;color:#64748b;"></span>
-    <span style="color:#d0d7e2;">|</span>
-    <label style="font-weight:600;color:#44546a;">Unit price</label>
-    <span style="color:#64748b;">LSFO $</span><input type="number" id="opexLsfoP" value="580" step="1" onchange="opexRecalcAll()" style="width:66px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"/>
-    <span style="color:#64748b;">MGO $</span><input type="number" id="opexMgoP" value="720" step="1" onchange="opexRecalcAll()" style="width:66px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"/>
-    <span style="color:#64748b;">HSFO $</span><input type="number" id="opexHsfoP" value="480" step="1" onchange="opexRecalcAll()" style="width:66px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"/>
-    <button type="button" class="btn-primary" onclick="opexBuildScenarios()" style="padding:5px 12px;">▶ Run</button>
-    <button type="button" onclick="opexSyncFromVessels()" title="Re-read speed tiers from Data Manager / vessels.csv" style="padding:5px 10px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer;">↻ Sync Data Manager</button>
-    <button type="button" onclick="opexExportCsv()" style="padding:5px 10px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer;">⬇ Export CSV</button>
+    <div class="opex-toolbar-row">
+      <span class="opex-field"><label for="opexLaneSel">Lane</label>
+        <select id="opexLaneSel" onchange="opexOnLaneChange()" style="min-width:190px;"></select></span>
+      <span class="opex-field"><label for="opexVesselSel">Vessel</label>
+        <select id="opexVesselSel" onchange="opexOnVesselChange()" style="min-width:190px;"></select></span>
+      <span class="opex-divider"></span>
+      <span class="opex-field"><label for="opexSpeed">Speed (kn)</label>
+        <input type="number" id="opexSpeed" step="0.1" min="5" max="25" onchange="opexOnSpeedChange()" style="width:62px;"/>
+        <span id="opexSpeedMeta" style="font-size:10px;color:#64748b;"></span></span>
+      <span class="opex-divider"></span>
+      <span class="opex-field"><label>Unit price (USD/MT)</label>
+        <span style="color:#64748b;">LSFO</span><input type="number" id="opexLsfoP" value="580" step="1" onchange="opexRecalcAll()" style="width:66px;"/>
+        <span style="color:#64748b;">MGO</span><input type="number" id="opexMgoP" value="720" step="1" onchange="opexRecalcAll()" style="width:66px;"/>
+        <span style="color:#64748b;">HSFO</span><input type="number" id="opexHsfoP" value="480" step="1" onchange="opexRecalcAll()" style="width:66px;"/></span>
+    </div>
   </div>
 
-  <div style="display:grid;grid-template-columns:300px 1fr;gap:10px;align-items:start;">
+  <div style="display:grid;grid-template-columns:320px 1fr;gap:10px;align-items:start;">
     <div>
       <div class="opex-card" id="opexSelectionCard"></div>
       <div class="opex-card" id="opexVesselParamsCard"></div>
@@ -12697,16 +12703,33 @@ function handleImportExcel(input){
 
 <style>
 .opex-card { background:#fff; border:1px solid #dce3ec; border-radius:8px; padding:10px 12px; margin-bottom:10px; }
-.opex-title { font-weight:700; color:#1a3a5c; font-size:12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; }
+.opex-title { font-weight:700; color:#1a3a5c; font-size:12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.opex-toolbar { display:flex; flex-direction:column; gap:8px; background:#fff; border:1px solid #dce3ec; border-radius:8px; padding:10px 14px; margin-bottom:10px; }
+.opex-toolbar-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.opex-toolbar label { display:inline; margin:0; font-size:11px; font-weight:600; color:#475569; white-space:nowrap; }
+.opex-toolbar select, .opex-toolbar input[type=number] { width:auto; height:28px; padding:4px 8px; font-size:11px; border:1px solid #cbd5e1; border-radius:5px; background:#fff; }
+.opex-toolbar select { width:240px; min-width:0; flex:none; }
+.opex-toolbar #opexVesselSel { width:220px; }
+.opex-field { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; flex:none; }
+.opex-divider { width:1px; height:18px; background:#e2e8f0; margin:0 2px; }
+.opex-actions { display:inline-flex; align-items:center; gap:6px; margin-left:auto; }
 .opex-seg { display:inline-flex; border:1px solid #cbd5e1; border-radius:5px; overflow:hidden; }
-.opex-seg-btn { border:none; background:#fff; color:#475569; padding:4px 10px; cursor:pointer; font-size:11px; font-weight:600; }
+.opex-seg-btn { border:none; background:#fff; color:#475569; padding:5px 11px; cursor:pointer; font-size:11px; font-weight:600; }
 .opex-seg-btn.active { background:#1a73e8; color:#fff; }
-.opex-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 7px; border:1px solid #cbd5e1; border-radius:5px; background:#f8fafc; margin:3px 4px 3px 0; font-size:11px; }
-.opex-chip .opex-idx { color:#94a3b8; font-weight:700; }
-.opex-chip .opex-code { font-weight:700; color:#1a3a5c; }
-.opex-chip .opex-term { color:#64748b; font-family:monospace; font-size:10px; }
-.opex-chip .opex-x { cursor:pointer; color:#dc2626; font-weight:700; padding:0 2px; }
-.opex-chip .opex-mv { cursor:pointer; color:#64748b; padding:0 2px; }
+.opex-btn-primary { height:28px; padding:0 13px; border:none; border-radius:5px; background:#1a73e8; color:#fff; font-size:11px; font-weight:600; cursor:pointer; }
+.opex-btn-primary:hover { background:#1558b0; }
+.opex-btn-ghost { height:28px; padding:0 10px; border:1px solid #cbd5e1; border-radius:5px; background:#fff; color:#334155; font-size:11px; font-weight:600; cursor:pointer; }
+.opex-btn-ghost:hover { background:#f1f5f9; }
+.opex-port-list { display:flex; flex-wrap:wrap; gap:6px; }
+.opex-port-card { width:182px; border:1px solid #dce3ec; border-radius:6px; background:#f8fafc; padding:5px 7px; font-size:11px; box-sizing:border-box; }
+.opex-port-hd { display:flex; align-items:center; gap:5px; line-height:1.4; }
+.opex-port-hd .opex-idx { display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; background:#e2e8f0; color:#475569; font-size:9px; font-weight:700; flex:none; }
+.opex-port-hd .opex-code { font-weight:700; color:#1a3a5c; }
+.opex-port-hd .opex-term { color:#64748b; font-family:monospace; font-size:10px; }
+.opex-port-hd .opex-mv, .opex-port-hd .opex-x { margin-left:2px; font-size:10px; }
+.opex-port-hd .opex-mv { cursor:pointer; color:#64748b; }
+.opex-port-hd .opex-x { cursor:pointer; color:#dc2626; font-weight:700; }
+.opex-port-nm { color:#64748b; font-size:9.5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .opex-kpi { background:#fff; border:1px solid #dce3ec; border-radius:8px; padding:10px 12px; }
 .opex-kpi .lbl { font-size:10px; color:#64748b; font-weight:600; letter-spacing:.3px; text-transform:uppercase; }
 .opex-kpi .val { font-size:19px; font-weight:700; color:#1a3a5c; margin-top:3px; font-variant-numeric:tabular-nums; }
@@ -12722,9 +12745,13 @@ function handleImportExcel(input){
 .opex-src.similar { background:#ffedd5; color:#9a3412; }
 .opex-src.warn { background:#fee2e2; color:#991b1b; }
 .opex-inp { width:52px; padding:2px 4px; border:1px solid #cbd5e1; border-radius:3px; font-size:11px; text-align:right; }
-.opex-checklist { max-height:220px; overflow:auto; display:grid; grid-template-columns:1fr 1fr; gap:2px 6px; font-size:11px; }
-.opex-checklist label { display:flex; align-items:center; gap:4px; cursor:pointer; padding:2px 3px; border-radius:3px; }
+.opex-checklist { max-height:420px; overflow:auto; display:grid; grid-template-columns:1fr; gap:1px; font-size:11px; padding-right:2px; }
+.opex-checklist label { display:flex; align-items:center; gap:6px; cursor:pointer; padding:4px 5px; border-radius:4px; white-space:nowrap; overflow:hidden; }
 .opex-checklist label:hover { background:#f1f5f9; }
+.opex-checklist input[type=checkbox] { width:auto; flex:none; margin:0; }
+.opex-checklist .opex-vcode { display:inline-block; min-width:38px; font-weight:700; color:#1a3a5c; font-family:monospace; flex:none; }
+.opex-checklist .opex-vname { color:#475569; overflow:hidden; text-overflow:ellipsis; }
+.opex-checklist .opex-vcnt { margin-left:auto; color:#94a3b8; font-size:10px; flex:none; }
 .opex-note { font-size:10px; color:#64748b; line-height:1.5; }
 .opex-btn { padding:4px 8px; border:1px solid #cbd5e1; background:#fff; border-radius:4px; cursor:pointer; font-size:11px; }
 .opex-btn:hover { background:#f1f5f9; }
@@ -13110,18 +13137,18 @@ function opexRenderSelection(){
   if(OPEX_STATE.mode === 'multiVessel'){
     const ships = getUniqueVessels().filter(v => VESSELS_DATA.some(t => t.code===v.code && (t.lsfo>0||t.mgo>0||t.hsfo>0)));
     html += '<div class="opex-checklist">' + ships.map(v =>
-      '<label><input type="checkbox" ' + (OPEX_STATE.vesselsSelected[v.code]?'checked':'') +
-      ' onchange="opexToggleSel(\'v\',\'' + v.code + '\',this.checked)"/> <span style="font-weight:600;color:#1a3a5c;">' +
-      v.code + '</span> <span style="color:#64748b;">' + v.name + '</span></label>').join('') + '</div>';
-    html += '<div class="opex-note" style="margin-top:6px;">Each vessel uses its own TCD/Actual fuel curve, actual-speed range and PTX; ' +
+      '<label title="' + v.code + ' · ' + v.name.replace(/"/g,'') + '"><input type="checkbox" ' + (OPEX_STATE.vesselsSelected[v.code]?'checked':'') +
+      ' onchange="opexToggleSel(\'v\',\'' + v.code + '\',this.checked)"/> <span class="opex-vcode">' +
+      v.code + '</span> <span class="opex-vname">' + v.name + '</span></label>').join('') + '</div>';
+    html += '<div class="opex-note" style="margin-top:6px;">Each vessel uses its own TCD/Actual fuel curve and PTX; ' +
       'vessels without hire show N/A in Hire.</div>';
   } else if(OPEX_STATE.mode === 'multiRoute'){
     const lanes = (OPEX_PROFORMA && OPEX_PROFORMA.lanes ? OPEX_PROFORMA.lanes : [])
       .filter(l => l.ports && l.ports.length >= 2);
     html += '<div class="opex-checklist">' + lanes.map(l =>
-      '<label><input type="checkbox" ' + (OPEX_STATE.lanesSelected[l.code]?'checked':'') +
-      ' onchange="opexToggleSel(\'l\',\'' + l.code + '\',this.checked)"/> <span style="font-weight:600;color:#1a3a5c;">' +
-      l.code + '</span> <span style="color:#64748b;">' + (l.name||'') + ' (' + l.ports.length + ')</span></label>').join('') + '</div>';
+      '<label title="' + l.code + ' · ' + String(l.name||'').replace(/"/g,'') + '"><input type="checkbox" ' + (OPEX_STATE.lanesSelected[l.code]?'checked':'') +
+      ' onchange="opexToggleSel(\'l\',\'' + l.code + '\',this.checked)"/> <span class="opex-vcode">' +
+      l.code + '</span> <span class="opex-vname">' + (l.name||'') + '</span><span class="opex-vcnt">' + l.ports.length + ' ports</span></label>').join('') + '</div>';
   } else {
     html += '<div class="opex-note">Add / remove / reorder ports in the Route panel, adjust Wait & Port Stay in the per-port table, ' +
       'then click <strong>Save as variant</strong> to compare against baseline.</div>' +
@@ -13162,13 +13189,13 @@ function opexRenderVesselParams(){
   box.innerHTML = '<div class="opex-title"><span>📌 ' + code + ' · ' + getVesselName(code) +
     '</span><span class="opex-src">Best Model Report 2026</span></div>' +
     '<table class="opex-tbl"><tbody>' +
-    '<tr><td>Max TEU</td><td class="opex-num"><strong>' + (bm.maxTeu||'N/A') + '</strong></td><td class="opex-note">Best Model</td></tr>' +
-    '<tr><td>Max TEU (2)</td><td class="opex-num"><strong>' + (bm.maxTeu2||'N/A') + '</strong></td><td class="opex-note">Best Model</td></tr>' +
-    '<tr><td>Suggested BSA</td><td class="opex-num"><strong style="color:#1a73e8;">' + (bm.bsa||'N/A') + '</strong></td><td class="opex-note">Best Model</td></tr>' +
-    '<tr><td>Suggested BSA (Monsoon)</td><td class="opex-num"><strong>' + (bm.bsaMonsoon||'N/A') + '</strong></td><td class="opex-note">Best Model</td></tr>' +
-    '<tr><td>Hire (USD/day)</td><td class="opex-num">' + (opexComputeScenario({id:'x',label:'x',vesselCode:code,speed:si.default,ports:OPEX_STATE.rotation.length>=2?OPEX_STATE.rotation:opexLanePorts(OPEX_STATE.lane)})?.hireDaily || 'N/A') + '</td><td class="opex-note">vessels.csv / Data Manager</td></tr>' +
-    '<tr><td>TCD speed range</td><td class="opex-num">' + (si.n ? si.tcdMin.toFixed(1) + '–' + si.tcdMax.toFixed(1) + ' kn' : 'N/A') + '</td><td class="opex-note">Data Manager · ' + si.n + ' tiers</td></tr>' +
-    '<tr><td>Default speed</td><td class="opex-num"><strong>' + (si.n ? si.default.toFixed(1) + ' kn' : 'N/A') + '</strong></td><td class="opex-note">TCD max tier</td></tr>' +
+    '<tr><td>Max TEU <span class="opex-src">Best Model</span></td><td class="opex-num"><strong>' + (bm.maxTeu||'N/A') + '</strong></td></tr>' +
+    '<tr><td>Max TEU (2) <span class="opex-src">Best Model</span></td><td class="opex-num"><strong>' + (bm.maxTeu2||'N/A') + '</strong></td></tr>' +
+    '<tr><td>Suggested BSA <span class="opex-src">Best Model</span></td><td class="opex-num"><strong style="color:#1a73e8;">' + (bm.bsa||'N/A') + '</strong></td></tr>' +
+    '<tr><td>Suggested BSA (Monsoon) <span class="opex-src">Best Model</span></td><td class="opex-num"><strong>' + (bm.bsaMonsoon||'N/A') + '</strong></td></tr>' +
+    '<tr><td>Hire (USD/day) <span class="opex-src">Data Manager</span></td><td class="opex-num">' + (opexComputeScenario({id:'x',label:'x',vesselCode:code,speed:si.default,ports:OPEX_STATE.rotation.length>=2?OPEX_STATE.rotation:opexLanePorts(OPEX_STATE.lane)})?.hireDaily || 'N/A') + '</td></tr>' +
+    '<tr><td>TCD speed range <span class="opex-src">Data Manager</span></td><td class="opex-num">' + (si.n ? si.tcdMin.toFixed(1) + '–' + si.tcdMax.toFixed(1) + ' kn' : 'N/A') + '</td></tr>' +
+    '<tr><td>Default speed <span class="opex-src">TCD max tier</span></td><td class="opex-num"><strong>' + (si.n ? si.default.toFixed(1) + ' kn' : 'N/A') + '</strong></td></tr>' +
     '</tbody></table>' +
     (bm.found ? '' : '<div class="opex-note" style="margin-top:5px;color:#b45309;">No Best Model row for this vessel name.</div>');
 }
@@ -13177,22 +13204,26 @@ function opexRenderRoute(){
   const box = document.getElementById('opexRouteCard');
   const ports = OPEX_STATE.rotation;
   const chips = ports.map((p,i) =>
-    '<span class="opex-chip">' +
-    '<span class="opex-idx">' + (i+1) + '</span>' +
-    '<span class="opex-code">' + p.code + '</span>' +
-    (p.terminal ? '<span class="opex-term">' + p.terminal + '</span>' : '') +
-    (p.terminalName ? '<span style="color:#94a3b8;font-size:10px;">' + p.terminalName + '</span>' : '') +
-    (OPEX_STATE.mode==='editRotation' ?
-      '<span class="opex-mv" title="Move left" onclick="opexMovePort(' + i + ',-1)">◀</span>' +
-      '<span class="opex-mv" title="Move right" onclick="opexMovePort(' + i + ',1)">▶</span>' +
-      '<span class="opex-x" title="Remove" onclick="opexRemovePort(' + i + ')">×</span>' : '') +
+    '<span class="opex-port-card" title="' + p.code + (p.terminal ? ' · ' + p.terminal : '') +
+      (p.terminalName ? ' · ' + String(p.terminalName).replace(/"/g,'') : '') + '">' +
+    '<span class="opex-port-hd">' +
+      '<span class="opex-idx">' + (i+1) + '</span>' +
+      '<span class="opex-code">' + p.code + '</span>' +
+      (p.terminal ? '<span class="opex-term">' + p.terminal + '</span>' : '') +
+      (OPEX_STATE.mode==='editRotation' ?
+        '<span style="margin-left:auto;white-space:nowrap;">' +
+        '<span class="opex-mv" title="Move left" onclick="opexMovePort(' + i + ',-1)">◀</span>' +
+        '<span class="opex-mv" title="Move right" onclick="opexMovePort(' + i + ',1)">▶</span>' +
+        '<span class="opex-x" title="Remove" onclick="opexRemovePort(' + i + ')">×</span></span>' : '') +
+    '</span>' +
+    '<span class="opex-port-nm">' + (p.terminalName || (p.terminal ? 'Terminal name N/A' : '—')) + '</span>' +
     '</span>').join('');
   const portOpts = (PORTS_DATA || []).map(r =>
     '<option value="' + r[0] + '">' + r[0] + ' – ' + r[1] + '</option>').join('');
   box.innerHTML = '<div class="opex-title"><span>🗺 Fixed Rotation · ' + OPEX_STATE.lane +
     (OPEX_PROFORMA && OPEX_PROFORMA.lanes ? ' <span class="opex-src direct">Allegro Proforma Standard=Y & Settled=Y</span>' : '') +
-    '</span><span class="opex-note">' + ports.length + ' port calls</span></div>' +
-    '<div>' + (chips || '<span class="opex-note">No proforma rotation for this lane.</span>') + '</div>' +
+    '</span><span class="opex-note">' + ports.length + ' ports</span></div>' +
+    '<div class="opex-port-list">' + (chips || '<span class="opex-note">No proforma rotation for this lane.</span>') + '</div>' +
     (OPEX_STATE.mode==='editRotation' ?
       '<div class="opex-addbar"><select id="opexAddPortSel">' + portOpts + '</select>' +
       '<input id="opexAddTerm" placeholder="Terminal code (opt.)" style="width:140px;"/>' +
@@ -13239,11 +13270,10 @@ function opexRenderSummary(){
   const scs = OPEX_STATE.scenarios;
   const base = scs.find(s=>s.isBaseline) || scs[0];
   if(!base){ box.innerHTML = ''; return; }
-  const sum = k => scs.reduce((a,s)=>a + (s[k]||0), 0);
   const cards = [
-    { lbl:'Total Fuel', val:fmtUSD(sum('fuel')), sub:'LSFO + MGO + HSFO · manual unit price' },
-    { lbl:'Total Hire', val:fmtUSD(sum('hire')), sub:'days × daily hire · ' + (base.hireDaily?'from Data Manager':'hire missing') },
-    { lbl:'Total PTX', val:fmtUSD(sum('ptx')), sub:'cleaned invoices · incl. canal dues' },
+    { lbl:'Total Fuel', val:fmtUSD(base.fuel), sub:'LSFO + MGO + HSFO · manual unit price' },
+    { lbl:'Total Hire', val:base.hireDaily ? fmtUSD(base.hire) : 'N/A', sub:'days × daily hire · ' + (base.hireDaily?'from Data Manager':'hire missing') },
+    { lbl:'Total PTX', val:fmtUSD(base.ptx), sub:'cleaned invoices · incl. canal dues' },
     { lbl:'Base Total OPEX', val:fmtUSD(base.total), sub:'Fuel + Hire + PTX · Δ vs Base = 0' }
   ];
   box.innerHTML = cards.map(c =>
