@@ -107,19 +107,24 @@ PORT_STAY_PROFILE = __STAY__;
 console.log('--- OPEX regression ---');
 ok(OPEX_PROFORMA && OPEX_PROFORMA.lanes.length > 100, 'Allegro proforma lanes loaded (' + OPEX_PROFORMA.lanes.length + ')');
 ok(SPEED_PROFILE && SPEED_PROFILE.stats.afterMad < SPEED_PROFILE.stats.raw,
-   'Speed cleaned ' + SPEED_PROFILE.stats.raw + ' -> ' + SPEED_PROFILE.stats.afterMad);
+   'Cleaned speed asset retained for reference (' + SPEED_PROFILE.stats.raw + ' -> ' + SPEED_PROFILE.stats.afterMad + ')');
 ok(Object.values(PTX_AVG).some(p=>Object.values(p).some(e=>e.nExcluded>0)), 'PTX excluded detail present');
 
 const st3 = OPEX_PROFORMA.lanes.find(l=>l.code==='ST3');
 ok(st3 && st3.ports.length === 7, 'ST3 proforma = 7 port calls');
 ok(st3.ports.every(p=>p.port && p.terminal), 'ST3 every port has terminal code');
 
-// Speed profile checks (cleaned, capped by TCD max)
+// Speed range = TCD / Data Manager tiers (no Daily Movement dependency)
 const cu = opexSpeedInfo('CUHP');
-ok(cu.n >= 5 && cu.max <= cu.tcdMax + 0.01, 'CUHP speed capped by TCD max (' + cu.max + ' <= ' + cu.tcdMax + ')');
-ok(cu.min >= 8 && cu.max <= 20, 'CUHP speed within clean physical bounds');
+ok(cu.source === 'TCD / Data Manager', 'Speed source = TCD / Data Manager');
+ok(cu.n >= 3 && cu.min === cu.tcdMin && cu.max === cu.tcdMax && cu.default === cu.tcdMax,
+   'CUHP speed = TCD tiers, default = max (' + cu.min + '–' + cu.max + ' kn)');
 const h7 = opexSpeedInfo('H728');
-ok(h7.default <= h7.tcdMax + 0.01, 'H728 default capped by TCD max');
+ok(h7.default === h7.tcdMax, 'H728 default = TCD max tier');
+// Simulate a Data Manager edit to vessels.csv speed tiers
+VESSELS_DATA.push({code:'CUHP',name:'CUL HAIPHONG',speed:21.5,lsfo:0,hsfo:0,mgo:0,ps_lsfo:0,ps_mgo:0,hire:0});
+ok(opexSpeedInfo('CUHP').max === 21.5, 'Data Manager speed edit immediately reflected in OPEX');
+VESSELS_DATA.pop();
 
 // Build scenario ST3 / CUHP
 OPEX_STATE.rotation = opexLanePorts('ST3');

@@ -1629,6 +1629,7 @@
     <span style="color:#64748b;">MGO $</span><input type="number" id="opexMgoP" value="720" step="1" onchange="opexRecalcAll()" style="width:66px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"/>
     <span style="color:#64748b;">HSFO $</span><input type="number" id="opexHsfoP" value="480" step="1" onchange="opexRecalcAll()" style="width:66px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"/>
     <button type="button" class="btn-primary" onclick="opexBuildScenarios()" style="padding:5px 12px;">▶ Run</button>
+    <button type="button" onclick="opexSyncFromVessels()" title="Re-read speed tiers from Data Manager / vessels.csv" style="padding:5px 10px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer;">↻ Sync Data Manager</button>
     <button type="button" onclick="opexExportCsv()" style="padding:5px 10px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer;">⬇ Export CSV</button>
   </div>
 
@@ -9389,7 +9390,9 @@ function switchAppTab(tab){
   const el = document.getElementById(tabId);
   if(tab==='portcharges'||tab==='dailymovement'||tab==='oilreport'||tab==='opex'){ el.classList.add('active'); }
   else { el.classList.add('active','block'); }
-  if(tab==='opex' && typeof opexEnsureInit==='function'){ opexEnsureInit(); }
+  if(tab==='opex' && typeof opexEnsureInit==='function'){
+    opexEnsureInit().then(function(){ if(typeof opexSyncFromVessels==='function') opexSyncFromVessels(); });
+  }
   // 2026-11-24: 不再在每次切 tab 时重置 iframe src。
   // 旧逻辑给 src 加 ?_t=Date.now() 会整页重载 6.8MB 的 Fuel Report,
   // 导致每次切回来都要重新解密/输密码, 且滚动位置与筛选条件全部丢失。
@@ -12778,7 +12781,6 @@ function opexEnsureInit(){
     for(let i=0;i<60 && !VESSELS_DATA.length;i++) await new Promise(r=>setTimeout(r,100));
     await Promise.all([
       opexLoadJson('shipping_data/allegro_proforma_lanes.json').then(j => OPEX_PROFORMA = j),
-      opexLoadJson('shipping_data/actual_speed_profile.json').then(j => SPEED_PROFILE = j),
       opexLoadJson('shipping_data/port_stay_profile.json').then(j => PORT_STAY_PROFILE = j)
     ]);
     // Wait for particular / bestmodel / PTX (fire-and-forget in loadAllData)
@@ -12844,34 +12846,17 @@ function opexLanePorts(laneCode){
   return [];
 }
 
+// Speed range = TCD / Data Manager (vessels.csv) tiers only; no Daily Movement fetch.
+// Data Manager edits to vessels.csv are picked up automatically via opexSyncFromVessels().
 function opexSpeedInfo(code){
   const tiers = VESSELS_DATA.filter(v => v.code === code);
-  const spArr = tiers.map(v => v.speed).filter(s => s > 0);
-  const tcdMin = spArr.length ? Math.min(...spArr) : 0;
-  const tcdMax = spArr.length ? Math.max(...spArr) : 0;
-  let prof = SPEED_PROFILE && SPEED_PROFILE.vessels && SPEED_PROFILE.vessels[code];
-  let source = 'Daily Movement actual';
-  let usedCode = code;
-  if(!prof || (prof.n || 0) < 5){
-    const sims = buildSimilarShipList(getVesselGrt(code), getVesselNrt(code), getVesselTeu(code));
-    const hit = sims.find(s => SPEED_PROFILE && SPEED_PROFILE.vessels &&
-      SPEED_PROFILE.vessels[s.shipCode] && SPEED_PROFILE.vessels[s.shipCode].n >= 5);
-    if(hit){
-      prof = SPEED_PROFILE.vessels[hit.shipCode];
-      source = 'Similar ' + hit.shipCode + ' (' + hit.similarity.toFixed(2) + ')';
-      usedCode = hit.shipCode;
-    } else {
-      prof = SPEED_PROFILE ? SPEED_PROFILE.fallback : {p10:9.8, p50:13.1, p90:16.0, n:0};
-      source = 'Fleet fallback';
-      usedCode = '';
-    }
-  }
-  const p10 = prof.p10 || 9.8, p90 = prof.p90 || 16.0;
-  const maxSpeed = Math.min(p90, tcdMax || p90);
-  const minSpeed = Math.min(Math.max(p10, 8), maxSpeed);
-  const defaultSpeed = Math.max(minSpeed, maxSpeed);
-  return { min:minSpeed, max:maxSpeed, default:defaultSpeed, p10, p50:prof.p50, p90,
-           tcdMin, tcdMax, n:prof.n||0, source, usedCode };
+  const uniqueTiers = [...new Set(tiers.map(v => v.speed).filter(s => s > 0))].sort((a,b)=>a-b);
+  const tcdMin = uniqueTiers.length ? uniqueTiers[0] : 0;
+  const tcdMax = uniqueTiers.length ? uniqueTiers[uniqueTiers.length-1] : 0;
+  const p50 = uniqueTiers.length ? uniqueTiers[Math.floor(uniqueTiers.length/2)] : 0;
+  return { min:tcdMin, max:tcdMax, default:tcdMax, p10:tcdMin, p50, p90:tcdMax,
+           tcdMin, tcdMax, n:uniqueTiers.length, tiers:uniqueTiers,
+           source:'TCD / Data Manager' };
 }
 
 function opexSyncSpeedToVessel(code){
@@ -12883,13 +12868,22 @@ function opexSyncSpeedToVessel(code){
   opexRenderSpeedMeta(code, info);
 }
 
+// Re-read vessels.csv (Data Manager) on every switch to the OPEX tab.
+function opexSyncFromVessels(){
+  if(!OPEX_INIT) return;
+  opexFillDropdowns();
+  if(!OPEX_STATE.speedManual) opexSyncSpeedToVessel(OPEX_STATE.vessel);
+  else opexRenderSpeedMeta(OPEX_STATE.vessel, opexSpeedInfo(OPEX_STATE.vessel));
+  opexBuildScenarios();
+}
+
 function opexRenderSpeedMeta(code, info){
   const el = document.getElementById('opexSpeedMeta');
   if(!el) return;
   const mode = OPEX_STATE.speedManual ? ' · Manual' : '';
-  el.innerHTML = 'Actual ' + info.p10.toFixed(1) + '–' + info.p90.toFixed(1) + ' kn (n=' + info.n + ')' +
-    ' · TCD ' + info.tcdMin.toFixed(1) + '–' + info.tcdMax.toFixed(1) + ' kn' +
-    ' · <span class="opex-src ' + (info.source.indexOf('Fleet')===0?'warn':'') + '">' + info.source + mode + '</span>';
+  const rng = info.n ? info.tcdMin.toFixed(1) + '–' + info.tcdMax.toFixed(1) + ' kn (' + info.n + ' tiers)' : 'no speed tiers';
+  el.innerHTML = 'TCD ' + rng +
+    ' · <span class="opex-src ' + (info.n?'direct':'warn') + '">Data Manager (vessels.csv)' + mode + '</span>';
 }
 
 function opexSetMode(mode){
@@ -13173,8 +13167,8 @@ function opexRenderVesselParams(){
     '<tr><td>Suggested BSA</td><td class="opex-num"><strong style="color:#1a73e8;">' + (bm.bsa||'N/A') + '</strong></td><td class="opex-note">Best Model</td></tr>' +
     '<tr><td>Suggested BSA (Monsoon)</td><td class="opex-num"><strong>' + (bm.bsaMonsoon||'N/A') + '</strong></td><td class="opex-note">Best Model</td></tr>' +
     '<tr><td>Hire (USD/day)</td><td class="opex-num">' + (opexComputeScenario({id:'x',label:'x',vesselCode:code,speed:si.default,ports:OPEX_STATE.rotation.length>=2?OPEX_STATE.rotation:opexLanePorts(OPEX_STATE.lane)})?.hireDaily || 'N/A') + '</td><td class="opex-note">vessels.csv / Data Manager</td></tr>' +
-    '<tr><td>Actual speed</td><td class="opex-num">' + si.p10.toFixed(1) + '–' + si.p90.toFixed(1) + ' kn</td><td class="opex-note">' + si.source + '</td></tr>' +
-    '<tr><td>TCD speed</td><td class="opex-num">' + si.tcdMin.toFixed(1) + '–' + si.tcdMax.toFixed(1) + ' kn</td><td class="opex-note">vessels.csv</td></tr>' +
+    '<tr><td>TCD speed range</td><td class="opex-num">' + (si.n ? si.tcdMin.toFixed(1) + '–' + si.tcdMax.toFixed(1) + ' kn' : 'N/A') + '</td><td class="opex-note">Data Manager · ' + si.n + ' tiers</td></tr>' +
+    '<tr><td>Default speed</td><td class="opex-num"><strong>' + (si.n ? si.default.toFixed(1) + ' kn' : 'N/A') + '</strong></td><td class="opex-note">TCD max tier</td></tr>' +
     '</tbody></table>' +
     (bm.found ? '' : '<div class="opex-note" style="margin-top:5px;color:#b45309;">No Best Model row for this vessel name.</div>');
 }
@@ -13362,8 +13356,8 @@ function opexRenderQuality(){
       (OPEX_PROFORMA && OPEX_PROFORMA.lanes ? OPEX_PROFORMA.lanes.length : 0) + ' lanes)</div>' +
     '<div><strong>Terminal name</strong>: Port Charges invoice master (85 codes)</div>' +
     '<div><strong>Distance</strong>: Data Manager distances.csv + srDistance (L1 manual → L2 measured → L3 est. 3–5%)</div>' +
-    '<div><strong>Speed</strong>: Daily Movement actual, cleaned ' + (sp.raw||0) + ' → ' + (sp.afterMad||0) +
-      ' legs (physical 8–20 kn, leg ≥100 nm, MAD k=2.5); default = min(actual P90, TCD max)</div>' +
+    '<div><strong>Speed</strong>: TCD / Data Manager vessels.csv speed tiers (default = max tier); ' +
+      'edits in Data Manager auto-sync to OPEX on tab switch or ↻ Sync</div>' +
     '<div><strong>Wait / Stay</strong>: Daily Movement last 2 months (' + (stp.rows||0) + ' rows, ' +
       (stp.terminals||0) + ' terminals), median, rows editable</div>' +
     '<div><strong>PTX</strong>: cleaned invoice avg (terminal ≥3 else port pool; floor max(200, med×0.35), ' +
