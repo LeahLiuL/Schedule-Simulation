@@ -1,0 +1,131 @@
+{
+  "generated": "2026-12-31",
+  "source": "fleet_schedule.json ports[].speed (Daily Movement)",
+  "cleanRules": {
+    "physicalKn": [
+      8,
+      20
+    ],
+    "minLegNm": 100,
+    "excludeSamePort": true,
+    "madK": 2.5,
+    "note": "Short legs and cross-port date misalignment inflate/deflate calculated speed; trimmed with physical bounds + MAD."
+  },
+  "stats": {
+    "raw": 347,
+    "afterPhysical": 268,
+    "afterShortLeg": 238,
+    "afterMad": 236,
+    "droppedMad": 2,
+    "ships": 10,
+    "shipsWithGe5": 9
+  },
+  "fallback": {
+    "p10": 9.8,
+    "p50": 13.1,
+    "p90": 17.2,
+    "defaultSpeed": 16.0
+  },
+  "vessels": {
+    "BZCF": {
+      "n": 10,
+      "p10": 12.9,
+      "p50": 12.9,
+      "p90": 13.0,
+      "tcdMin": 0.0,
+      "tcdMax": 17.0,
+      "defaultSpeed": 13.0,
+      "source": "actual"
+    },
+    "CHCE": {
+      "n": 8,
+      "p10": 11.6,
+      "p50": 14.8,
+      "p90": 15.6,
+      "tcdMin": 0.0,
+      "tcdMax": 0.0,
+      "defaultSpeed": 15.6,
+      "source": "actual"
+    },
+    "CUBK": {
+      "n": 4,
+      "p10": 11.9,
+      "p50": 12.0,
+      "p90": 12.0,
+      "tcdMin": 0.0,
+      "tcdMax": 18.0,
+      "defaultSpeed": 12.0,
+      "source": "low_sample"
+    },
+    "CUHP": {
+      "n": 141,
+      "p10": 9.2,
+      "p50": 13.0,
+      "p90": 17.2,
+      "tcdMin": 0.0,
+      "tcdMax": 16.0,
+      "defaultSpeed": 16.0,
+      "source": "actual"
+    },
+    "CUKL": {
+      "n": 10,
+      "p10": 11.7,
+      "p50": 11.9,
+      "p90": 12.0,
+      "tcdMin": 0.0,
+      "tcdMax": 17.5,
+      "defaultSpeed": 12.0,
+      "source": "actual"
+    },
+    "CUST": {
+      "n": 12,
+      "p10": 14.3,
+      "p50": 14.9,
+      "p90": 15.0,
+      "tcdMin": 0.0,
+      "tcdMax": 0.0,
+      "defaultSpeed": 15.0,
+      "source": "actual"
+    },
+    "EVHA": {
+      "n": 11,
+      "p10": 14.8,
+      "p50": 15.0,
+      "p90": 15.7,
+      "tcdMin": 0.0,
+      "tcdMax": 18.5,
+      "defaultSpeed": 15.7,
+      "source": "actual"
+    },
+    "H728": {
+      "n": 25,
+      "p10": 11.3,
+      "p50": 14.7,
+      "p90": 16.0,
+      "tcdMin": 0.0,
+      "tcdMax": 13.0,
+      "defaultSpeed": 13.0,
+      "source": "actual"
+    },
+    "HAMD": {
+      "n": 10,
+      "p10": 13.0,
+      "p50": 14.4,
+      "p90": 14.5,
+      "tcdMin": 0.0,
+      "tcdMax": 17.0,
+      "defaultSpeed": 14.5,
+      "source": "actual"
+    },
+    "ZYHS": {
+      "n": 5,
+      "p10": 11.0,
+      "p50": 11.0,
+      "p90": 11.0,
+      "tcdMin": 0.0,
+      "tcdMax": 11.0,
+      "defaultSpeed": 11.0,
+      "source": "actual"
+    }
+  }
+}

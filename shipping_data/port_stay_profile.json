@@ -1,0 +1,1791 @@
+{
+  "generated": "2026-12-31",
+  "source": "bi_vessel_departure.csv (2026-11-01..2026-12-31)",
+  "cleanRules": {
+    "stayHrs": [
+      2,
+      72
+    ],
+    "waitHrs": [
+      0,
+      72
+    ],
+    "agg": "median"
+  },
+  "stats": {
+    "rows": 621,
+    "ships": 43,
+    "terminals": 63
+  },
+  "fleet": {
+    "stayHrs": 18.0,
+    "waitHrs": 1.9
+  },
+  "byShipTerminal": {
+    "AHHT|HKHKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "AHHT|JPNGOT06": {
+      "stayHrs": 13.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "AHHT|JPTYOT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "AHHT|JPUKBT06": {
+      "stayHrs": 35.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "AHHT|JPYOKT06": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "AHHT|MYPKGT01": {
+      "stayHrs": 23.0,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "AHHT|SGSINT01": {
+      "stayHrs": 52.1,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "AHHT|TWKELT03": {
+      "stayHrs": 10.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "APCR|CNNGBT02": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "APCR|CNSHAT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 10
+    },
+    "APCR|PHMNLT01": {
+      "stayHrs": 25.0,
+      "waitHrs": 1.0,
+      "n": 4
+    },
+    "APCR|PHMNNT01": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.0,
+      "n": 4
+    },
+    "CHMC|CNNGBT02": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 5
+    },
+    "CHMC|CNSHAT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 8
+    },
+    "CHMC|PHMNLT01": {
+      "stayHrs": 25.0,
+      "waitHrs": 1.0,
+      "n": 4
+    },
+    "CHMC|PHMNNT01": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.0,
+      "n": 5
+    },
+    "CSJ7|MYPKGT01": {
+      "stayHrs": 25.0,
+      "waitHrs": 3.1,
+      "n": 2
+    },
+    "CSJ7|SAJEDT01": {
+      "stayHrs": 24.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "CUHC|CNNAST04": {
+      "stayHrs": 15.1,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "CUHC|EGALYT01": {
+      "stayHrs": 31.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "CUHC|EGSUZT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "CUHC|EGSUZT02": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "CUHC|SAJEDT01": {
+      "stayHrs": 15.6,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "CUHC|TRALIT01": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "CUHC|TRISTT02": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "CUHC|TRMERT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "CUXM|CNNGBT02": {
+      "stayHrs": 23.0,
+      "waitHrs": 3.1,
+      "n": 6
+    },
+    "CUXM|CNSHAT01": {
+      "stayHrs": 15.1,
+      "waitHrs": 4.1,
+      "n": 3
+    },
+    "CUXM|TWKHHT05": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.0,
+      "n": 4
+    },
+    "CUXM|TWTPET01": {
+      "stayHrs": 7.9,
+      "waitHrs": 1.0,
+      "n": 4
+    },
+    "CUXM|TWTXGT03": {
+      "stayHrs": 11.5,
+      "waitHrs": 1.0,
+      "n": 4
+    },
+    "CZBM|DJJIBT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "CZBM|INMUNT04": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "CZBM|INNSAT05": {
+      "stayHrs": 19.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "CZBM|SAJEDT01": {
+      "stayHrs": 46.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "EVHA|SAJEDT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "EVVR|CNNAST04": {
+      "stayHrs": 19.0,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "EVVR|CNNGBT04": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "EVVR|CNSHAT02": {
+      "stayHrs": 33.1,
+      "waitHrs": 5.0,
+      "n": 1
+    },
+    "EVVR|CNTAOT01": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "EVVR|KEMBAT01": {
+      "stayHrs": 55.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "EVVR|MYPKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "EVVR|SGSINT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "GFPS|EGALYT06": {
+      "stayHrs": 31.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "GFPS|EGSUZT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "GFPS|EGSUZT02": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "GFPS|MYPKGT01": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "GFPS|SAJEDT01": {
+      "stayHrs": 15.6,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "GFPS|TRALIT01": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "GFPS|TRISTT02": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "GFPS|TRMERT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "HAMD|EGSOKT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "HAMD|MYPKGT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "HAMD|SDPZUT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "HMBM|CNNGBT05": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "HMBM|CNSHAT03": {
+      "stayHrs": 21.1,
+      "waitHrs": 5.0,
+      "n": 2
+    },
+    "HMBM|CNSHKT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "HMBM|INMUNT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "HMBM|INNSAT05": {
+      "stayHrs": 22.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "HMBM|KRKANT03": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "HMBM|KRPUST04": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "HMBM|MYPKGT01": {
+      "stayHrs": 19.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "HMBM|PKKHIT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "HPEC|CNNAST04": {
+      "stayHrs": 18.0,
+      "waitHrs": 3.1,
+      "n": 8
+    },
+    "HPEC|CNSHKT07": {
+      "stayHrs": 22.1,
+      "waitHrs": 3.1,
+      "n": 4
+    },
+    "HPEC|THBKKT01": {
+      "stayHrs": 31.0,
+      "waitHrs": 3.1,
+      "n": 4
+    },
+    "HPEC|THLCHT02": {
+      "stayHrs": 13.0,
+      "waitHrs": 1.0,
+      "n": 9
+    },
+    "HPEC|THSCST01": {
+      "stayHrs": 17.0,
+      "waitHrs": 0.5,
+      "n": 4
+    },
+    "JHT9|CNCGUT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "JHT9|CNNJGT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "JHT9|CNNTGT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 11
+    },
+    "JHT9|CNSHAT01": {
+      "stayHrs": 5.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "JHT9|CNSHAT02": {
+      "stayHrs": 5.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "JHT9|CNSHAT03": {
+      "stayHrs": 5.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "JHT9|CNSHAT04": {
+      "stayHrs": 5.0,
+      "waitHrs": 1.0,
+      "n": 20
+    },
+    "JHT9|CNTACT01": {
+      "stayHrs": 5.0,
+      "waitHrs": 1.0,
+      "n": 11
+    },
+    "JHT9|CNWHAT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "JHT9|CNWUHT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "JHT9|CNZEJT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "JHT9|CNZJGT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "JRBM|CNNGBT05": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "JRBM|CNSHAT03": {
+      "stayHrs": 21.1,
+      "waitHrs": 5.0,
+      "n": 2
+    },
+    "JRBM|CNSHKT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "JRBM|INMUNT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "JRBM|INNSAT05": {
+      "stayHrs": 22.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "JRBM|KRKANT03": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "JRBM|KRPUST04": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "JRBM|MYPKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "JRBM|PKKHIT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "MBBG|CNNGBT05": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "MBBG|CNSHAT03": {
+      "stayHrs": 21.1,
+      "waitHrs": 5.0,
+      "n": 1
+    },
+    "MBBG|CNSHKT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "MBBG|INMUNT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "MBBG|INNSAT05": {
+      "stayHrs": 22.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "MBBG|KRKANT03": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "MBBG|KRPUST04": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "MBBG|MYPKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "MBBG|PKKHIT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "MEBB|CNNGBT05": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "MEBB|CNSHAT03": {
+      "stayHrs": 21.1,
+      "waitHrs": 5.0,
+      "n": 2
+    },
+    "MEBB|CNSHKT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "MEBB|INMUNT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "MEBB|INNSAT05": {
+      "stayHrs": 22.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "MEBB|KRKANT03": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "MEBB|KRPUST04": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "MEBB|MYPKGT01": {
+      "stayHrs": 19.0,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "MEBB|PKKHIT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "MGSH|MYPKGT01": {
+      "stayHrs": 24.0,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "MGSH|SAJEDT01": {
+      "stayHrs": 24.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "MMRN|CNNAST04": {
+      "stayHrs": 18.0,
+      "waitHrs": 3.1,
+      "n": 10
+    },
+    "MMRN|CNSHKT07": {
+      "stayHrs": 22.1,
+      "waitHrs": 3.1,
+      "n": 5
+    },
+    "MMRN|THBKKT01": {
+      "stayHrs": 31.0,
+      "waitHrs": 3.1,
+      "n": 4
+    },
+    "MMRN|THLCHT02": {
+      "stayHrs": 13.0,
+      "waitHrs": 1.0,
+      "n": 8
+    },
+    "MMRN|THSCST01": {
+      "stayHrs": 17.0,
+      "waitHrs": 0.5,
+      "n": 4
+    },
+    "MODS|CNNAST04": {
+      "stayHrs": 18.0,
+      "waitHrs": 3.1,
+      "n": 8
+    },
+    "MODS|CNSHKT07": {
+      "stayHrs": 22.1,
+      "waitHrs": 3.1,
+      "n": 4
+    },
+    "MODS|THBKKT01": {
+      "stayHrs": 31.0,
+      "waitHrs": 3.1,
+      "n": 4
+    },
+    "MODS|THLCHT02": {
+      "stayHrs": 13.0,
+      "waitHrs": 1.0,
+      "n": 9
+    },
+    "MODS|THSCST01": {
+      "stayHrs": 17.0,
+      "waitHrs": 0.5,
+      "n": 4
+    },
+    "NCYT|HKHKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "NCYT|JPNGOT06": {
+      "stayHrs": 13.0,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "NCYT|JPTYOT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "NCYT|JPUKBT06": {
+      "stayHrs": 35.0,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "NCYT|JPYOKT06": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "NCYT|MYPKGT01": {
+      "stayHrs": 23.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "NCYT|SGSINT01": {
+      "stayHrs": 52.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "NCYT|TWKELT03": {
+      "stayHrs": 10.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "NVIT|HKHKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "NVIT|JPNGOT06": {
+      "stayHrs": 13.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "NVIT|JPTYOT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "NVIT|JPUKBT06": {
+      "stayHrs": 35.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "NVIT|JPYOKT06": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "NVIT|MYPKGT01": {
+      "stayHrs": 23.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "NVIT|SGSINT01": {
+      "stayHrs": 52.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "NVIT|TWKELT03": {
+      "stayHrs": 10.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "ORC1|CNNAST04": {
+      "stayHrs": 19.0,
+      "waitHrs": 3.1,
+      "n": 2
+    },
+    "ORC1|CNNGBT04": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ORC1|CNSHAT02": {
+      "stayHrs": 33.1,
+      "waitHrs": 5.0,
+      "n": 1
+    },
+    "ORC1|CNTAOT01": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "ORC1|KEMBAT01": {
+      "stayHrs": null,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ORC1|MYPKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "ORC1|SGSINT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "PEHE|CNSHKT02": {
+      "stayHrs": 17.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PEHE|VNHPHT07": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PETH|CNNAST04": {
+      "stayHrs": 15.1,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "PETH|CNNGBT06": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PETH|CNSHAT02": {
+      "stayHrs": 17.0,
+      "waitHrs": 5.0,
+      "n": 1
+    },
+    "PETH|CNTAOT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PETH|EGALYT01": {
+      "stayHrs": 31.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PETH|EGSUZT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PETH|EGSUZT02": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PETH|MYPKGT01": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PETH|SAJEDT01": {
+      "stayHrs": 15.6,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "PETH|TRALIT01": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PETH|TRISTT02": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PETH|TRMERT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "PLNT|HKHKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "PLNT|JPNGOT06": {
+      "stayHrs": 13.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "PLNT|JPTYOT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "PLNT|JPUKBT06": {
+      "stayHrs": 35.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "PLNT|JPYOKT06": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "PLNT|MYPKGT01": {
+      "stayHrs": 23.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "PLNT|SGSINT01": {
+      "stayHrs": 52.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "PLNT|TWKELT03": {
+      "stayHrs": 10.1,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "RACE|CNNGBT05": {
+      "stayHrs": 17.0,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "RACE|CNSHAT03": {
+      "stayHrs": 21.1,
+      "waitHrs": 5.0,
+      "n": 1
+    },
+    "RACE|CNSHKT02": {
+      "stayHrs": 15.1,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "RACE|INMUNT06": {
+      "stayHrs": 31.0,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "RACE|INNSAT05": {
+      "stayHrs": 23.0,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "RACE|KRKANT03": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "RACE|KRPUST04": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "RACE|MYPKGT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "RACE|PKKHIT01": {
+      "stayHrs": 21.1,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "SKMN|CNXMNT01": {
+      "stayHrs": 13.4,
+      "waitHrs": 1.4,
+      "n": 1
+    },
+    "SPND|CNNAST04": {
+      "stayHrs": 19.0,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "SPND|CNNGBT04": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "SPND|CNSHAT02": {
+      "stayHrs": 33.1,
+      "waitHrs": 5.0,
+      "n": 2
+    },
+    "SPND|CNTAOT01": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "SPND|KEMBAT01": {
+      "stayHrs": null,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "SPND|MYPKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "SPND|SGSINT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "STBE|DJJIBT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "STBE|INMUNT04": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "STBE|INNSAT05": {
+      "stayHrs": 19.0,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "STBE|SAJEDT01": {
+      "stayHrs": 46.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "STEC|CNNAST04": {
+      "stayHrs": 19.0,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "STEC|CNNGBT04": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "STEC|CNSHAT02": {
+      "stayHrs": 33.1,
+      "waitHrs": 5.0,
+      "n": 1
+    },
+    "STEC|CNTAOT01": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "STEC|KEMBAT01": {
+      "stayHrs": null,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "STEC|MYPKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "STEC|SGSINT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "SY68|EGSOKT01": {
+      "stayHrs": 60.0,
+      "waitHrs": 24.0,
+      "n": 2
+    },
+    "SY68|SAJEDT01": {
+      "stayHrs": null,
+      "waitHrs": 48.0,
+      "n": 4
+    },
+    "TBN1|EGSOKT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "TBN1|YEADET01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "XD88|CNSHKT01": {
+      "stayHrs": 27.1,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "XPAG|MYPKGT01": {
+      "stayHrs": 51.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "XPAG|SGSINT01": {
+      "stayHrs": 31.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "XPYS|MYPKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "XSAS|CNNAST04": {
+      "stayHrs": 19.0,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "XSAS|CNNGBT04": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "XSAS|CNSHAT02": {
+      "stayHrs": 33.1,
+      "waitHrs": 5.0,
+      "n": 1
+    },
+    "XSAS|CNTAOT01": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "XSAS|KEMBAT01": {
+      "stayHrs": null,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "XSAS|MYPKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "XSAS|SGSINT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZG18|EGSOKT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZG18|JOAQJT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZG18|SAJEDT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGHZ|CNNGBT05": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "ZGHZ|CNSHAT03": {
+      "stayHrs": 21.1,
+      "waitHrs": 5.0,
+      "n": 2
+    },
+    "ZGHZ|CNSHKT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "ZGHZ|INMUNT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGHZ|INNSAT05": {
+      "stayHrs": 22.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGHZ|KRKANT03": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "ZGHZ|KRPUST04": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "ZGHZ|MYPKGT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "ZGHZ|PKKHIT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGLY|INMUNT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGLY|INNSAT06": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGLY|MYPKGT01": {
+      "stayHrs": 37.6,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "ZGLY|PKKHIT01": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGLY|SGSINT01": {
+      "stayHrs": 29.5,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "ZGLY|THLCHT10": {
+      "stayHrs": 49.9,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "ZGNC|EGALYT01": {
+      "stayHrs": 31.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGNC|EGSOKT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGNC|EGSUZT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGNC|EGSUZT02": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGNC|MYPKGT01": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGNC|SAJEDT01": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGNC|TRALIT01": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGNC|TRISTT02": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGNC|TRMERT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGU8|EGSOKT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGU8|JOAQJT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGU8|SAJEDT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGYC|CNNAST04": {
+      "stayHrs": 15.1,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "ZGYC|CNNGBT06": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGYC|CNSHAT02": {
+      "stayHrs": 17.0,
+      "waitHrs": 5.0,
+      "n": 1
+    },
+    "ZGYC|CNTAOT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "ZGYC|EGALYT01": {
+      "stayHrs": 31.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGYC|EGSUZT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGYC|MYPKGT01": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGYC|SAJEDT01": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "ZGYC|TRALIT01": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 1
+    }
+  },
+  "byShipPort": {
+    "AHHT|": {
+      "stayHrs": 23.0,
+      "waitHrs": 1.9,
+      "n": 20
+    },
+    "APCR|": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 22
+    },
+    "CHMC|": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 22
+    },
+    "CSJ7|": {
+      "stayHrs": 24.5,
+      "waitHrs": 2.5,
+      "n": 4
+    },
+    "CUHC|": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 9
+    },
+    "CUXM|": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.0,
+      "n": 21
+    },
+    "CZBM|": {
+      "stayHrs": 19.0,
+      "waitHrs": 1.9,
+      "n": 5
+    },
+    "EVHA|": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "EVVR|": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 9
+    },
+    "GFPS|": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 9
+    },
+    "HAMD|": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "HMBM|": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 17
+    },
+    "HPEC|": {
+      "stayHrs": 18.0,
+      "waitHrs": 3.1,
+      "n": 29
+    },
+    "JHT9|": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 132
+    },
+    "JRBM|": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 16
+    },
+    "MBBG|": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 17
+    },
+    "MEBB|": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 17
+    },
+    "MGSH|": {
+      "stayHrs": 24.0,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "MMRN|": {
+      "stayHrs": 18.0,
+      "waitHrs": 3.1,
+      "n": 31
+    },
+    "MODS|": {
+      "stayHrs": 18.0,
+      "waitHrs": 3.1,
+      "n": 29
+    },
+    "NCYT|": {
+      "stayHrs": 23.0,
+      "waitHrs": 1.9,
+      "n": 21
+    },
+    "NVIT|": {
+      "stayHrs": 23.0,
+      "waitHrs": 1.9,
+      "n": 18
+    },
+    "ORC1|": {
+      "stayHrs": 19.0,
+      "waitHrs": 1.9,
+      "n": 11
+    },
+    "PEHE|": {
+      "stayHrs": 21.5,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "PETH|": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 13
+    },
+    "PLNT|": {
+      "stayHrs": 20.5,
+      "waitHrs": 1.9,
+      "n": 20
+    },
+    "RACE|": {
+      "stayHrs": 21.1,
+      "waitHrs": 1.9,
+      "n": 15
+    },
+    "SKMN|": {
+      "stayHrs": 13.4,
+      "waitHrs": 1.4,
+      "n": 1
+    },
+    "SPND|": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 11
+    },
+    "STBE|": {
+      "stayHrs": 19.0,
+      "waitHrs": 1.9,
+      "n": 5
+    },
+    "STEC|": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 9
+    },
+    "SY68|": {
+      "stayHrs": 60.0,
+      "waitHrs": 48.0,
+      "n": 6
+    },
+    "TBN1|": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "XD88|": {
+      "stayHrs": 27.1,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "XPAG|": {
+      "stayHrs": 41.5,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "XPYS|": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "XSAS|": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 8
+    },
+    "ZG18|": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "ZGHZ|": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 18
+    },
+    "ZGLY|": {
+      "stayHrs": 31.9,
+      "waitHrs": 1.9,
+      "n": 15
+    },
+    "ZGNC|": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 9
+    },
+    "ZGU8|": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "ZGYC|": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 10
+    }
+  },
+  "byTerminal": {
+    "CNCGUT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "CNNAST04": {
+      "stayHrs": 18.0,
+      "waitHrs": 3.1,
+      "n": 35
+    },
+    "CNNGBT02": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 15
+    },
+    "CNNGBT04": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 5
+    },
+    "CNNGBT05": {
+      "stayHrs": 16.1,
+      "waitHrs": 1.9,
+      "n": 11
+    },
+    "CNNGBT06": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "CNNJGT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "CNNTGT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 11
+    },
+    "CNSHAT01": {
+      "stayHrs": 5.0,
+      "waitHrs": 1.0,
+      "n": 13
+    },
+    "CNSHAT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 36
+    },
+    "CNSHAT03": {
+      "stayHrs": 13.1,
+      "waitHrs": 3.0,
+      "n": 20
+    },
+    "CNSHAT04": {
+      "stayHrs": 5.0,
+      "waitHrs": 1.0,
+      "n": 20
+    },
+    "CNSHKT01": {
+      "stayHrs": 27.1,
+      "waitHrs": 3.1,
+      "n": 1
+    },
+    "CNSHKT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 11
+    },
+    "CNSHKT07": {
+      "stayHrs": 22.1,
+      "waitHrs": 3.1,
+      "n": 13
+    },
+    "CNTACT01": {
+      "stayHrs": 5.0,
+      "waitHrs": 1.0,
+      "n": 11
+    },
+    "CNTAOT01": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.9,
+      "n": 12
+    },
+    "CNTAOT02": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 3
+    },
+    "CNWHAT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "CNWUHT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "CNXMNT01": {
+      "stayHrs": 13.4,
+      "waitHrs": 1.4,
+      "n": 1
+    },
+    "CNZEJT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "CNZJGT01": {
+      "stayHrs": 7.0,
+      "waitHrs": 1.0,
+      "n": 10
+    },
+    "DJJIBT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "EGALYT01": {
+      "stayHrs": 31.9,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "EGALYT06": {
+      "stayHrs": 31.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "EGSOKT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 7
+    },
+    "EGSUZT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 5
+    },
+    "EGSUZT02": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "HKHKGT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 9
+    },
+    "INMUNT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "INMUNT04": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "INMUNT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 7
+    },
+    "INNSAT05": {
+      "stayHrs": 22.1,
+      "waitHrs": 1.9,
+      "n": 12
+    },
+    "INNSAT06": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "JOAQJT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 2
+    },
+    "JPNGOT06": {
+      "stayHrs": 13.0,
+      "waitHrs": 1.9,
+      "n": 9
+    },
+    "JPTYOT06": {
+      "stayHrs": 30.0,
+      "waitHrs": 1.9,
+      "n": 16
+    },
+    "JPUKBT06": {
+      "stayHrs": 35.0,
+      "waitHrs": 1.9,
+      "n": 9
+    },
+    "JPYOKT06": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.9,
+      "n": 9
+    },
+    "KEMBAT01": {
+      "stayHrs": 55.9,
+      "waitHrs": 1.9,
+      "n": 7
+    },
+    "KRKANT03": {
+      "stayHrs": 15.1,
+      "waitHrs": 1.9,
+      "n": 10
+    },
+    "KRPUST04": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 20
+    },
+    "MYPKGT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 48
+    },
+    "PHMNLT01": {
+      "stayHrs": 25.0,
+      "waitHrs": 1.0,
+      "n": 8
+    },
+    "PHMNNT01": {
+      "stayHrs": 28.1,
+      "waitHrs": 1.0,
+      "n": 9
+    },
+    "PKKHIT01": {
+      "stayHrs": 19.9,
+      "waitHrs": 1.9,
+      "n": 8
+    },
+    "SAJEDT01": {
+      "stayHrs": 18.0,
+      "waitHrs": 1.9,
+      "n": 20
+    },
+    "SDPZUT01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "SGSINT01": {
+      "stayHrs": 31.9,
+      "waitHrs": 1.9,
+      "n": 20
+    },
+    "THBKKT01": {
+      "stayHrs": 31.0,
+      "waitHrs": 3.1,
+      "n": 12
+    },
+    "THLCHT02": {
+      "stayHrs": 13.0,
+      "waitHrs": 1.0,
+      "n": 26
+    },
+    "THLCHT10": {
+      "stayHrs": 49.9,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "THSCST01": {
+      "stayHrs": 17.0,
+      "waitHrs": 0.5,
+      "n": 12
+    },
+    "TRALIT01": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 5
+    },
+    "TRISTT02": {
+      "stayHrs": 37.0,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "TRMERT01": {
+      "stayHrs": 13.9,
+      "waitHrs": 1.9,
+      "n": 4
+    },
+    "TWKELT03": {
+      "stayHrs": 10.1,
+      "waitHrs": 1.9,
+      "n": 9
+    },
+    "TWKHHT05": {
+      "stayHrs": 12.0,
+      "waitHrs": 1.0,
+      "n": 4
+    },
+    "TWTPET01": {
+      "stayHrs": 7.9,
+      "waitHrs": 1.0,
+      "n": 4
+    },
+    "TWTXGT03": {
+      "stayHrs": 11.5,
+      "waitHrs": 1.0,
+      "n": 4
+    },
+    "VNHPHT07": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    },
+    "YEADET01": {
+      "stayHrs": 25.9,
+      "waitHrs": 1.9,
+      "n": 1
+    }
+  },
+  "byPort": {}
+}

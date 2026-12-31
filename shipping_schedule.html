@@ -1227,6 +1227,7 @@
     <div class="app-tab" data-tab="portcharges" onclick="switchAppTab('portcharges')">💰 Port Charges</div>
     <div class="app-tab" data-tab="dailymovement" onclick="switchAppTab('dailymovement')">📋 Daily Movement</div>
     <div class="app-tab" data-tab="oilreport" onclick="switchAppTab('oilreport')">🛢️ Fuel Report</div>
+    <div class="app-tab" data-tab="opex" onclick="switchAppTab('opex')">📊 OPEX</div>
   </div>
   <div class="header-right">
     <button class="btn-dm" onclick="openDataManager()">⚙ Data Manager</button>
@@ -1601,6 +1602,49 @@
 <!-- TAB 5: Fuel Report -->
 <div class="tab-content" id="tabOilReport" style="flex-direction:column;height:calc(100vh - 60px);">
   <iframe src="https://leahliul.github.io/Claw-Report/rob_oil_report.html" style="width:100%;flex:1;border:none;" title="Rob Fuel Report"></iframe>
+</div>
+
+<!-- TAB 6: OPEX Scenario Comparison -->
+<div class="tab-content" id="tabOpex" style="flex-direction:column;height:calc(100vh - 60px);overflow:auto;padding:12px 16px;background:#f4f6f9;font-size:12px;">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #dce3ec;border-radius:8px;padding:10px 12px;margin-bottom:10px;">
+    <strong style="font-size:14px;color:#1a3a5c;white-space:nowrap;">📊 OPEX Comparison</strong>
+    <span style="color:#d0d7e2;">|</span>
+    <span style="font-weight:600;color:#44546a;">Mode</span>
+    <div class="opex-seg" id="opexModeSeg">
+      <button type="button" class="opex-seg-btn active" data-mode="multiVessel" onclick="opexSetMode('multiVessel')">Multi-vessel</button>
+      <button type="button" class="opex-seg-btn" data-mode="multiRoute" onclick="opexSetMode('multiRoute')">Multi-route</button>
+      <button type="button" class="opex-seg-btn" data-mode="editRotation" onclick="opexSetMode('editRotation')">Edit rotation</button>
+    </div>
+    <span style="color:#d0d7e2;">|</span>
+    <label style="font-weight:600;color:#44546a;">Lane</label>
+    <select id="opexLaneSel" onchange="opexOnLaneChange()" style="padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;min-width:130px;"></select>
+    <label style="font-weight:600;color:#44546a;">Vessel</label>
+    <select id="opexVesselSel" onchange="opexOnVesselChange()" style="padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;min-width:170px;"></select>
+    <label style="font-weight:600;color:#44546a;">Speed (kn)</label>
+    <input type="number" id="opexSpeed" step="0.1" min="5" max="25" onchange="opexOnSpeedChange()" style="width:66px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"/>
+    <span id="opexSpeedMeta" style="font-size:11px;color:#64748b;"></span>
+    <span style="color:#d0d7e2;">|</span>
+    <label style="font-weight:600;color:#44546a;">Unit price</label>
+    <span style="color:#64748b;">LSFO $</span><input type="number" id="opexLsfoP" value="580" step="1" onchange="opexRecalcAll()" style="width:66px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"/>
+    <span style="color:#64748b;">MGO $</span><input type="number" id="opexMgoP" value="720" step="1" onchange="opexRecalcAll()" style="width:66px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"/>
+    <span style="color:#64748b;">HSFO $</span><input type="number" id="opexHsfoP" value="480" step="1" onchange="opexRecalcAll()" style="width:66px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"/>
+    <button type="button" class="btn-primary" onclick="opexBuildScenarios()" style="padding:5px 12px;">▶ Run</button>
+    <button type="button" onclick="opexExportCsv()" style="padding:5px 10px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer;">⬇ Export CSV</button>
+  </div>
+
+  <div style="display:grid;grid-template-columns:300px 1fr;gap:10px;align-items:start;">
+    <div>
+      <div class="opex-card" id="opexSelectionCard"></div>
+      <div class="opex-card" id="opexVesselParamsCard"></div>
+    </div>
+    <div>
+      <div class="opex-card" id="opexRouteCard"></div>
+      <div id="opexSummaryCards" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0;"></div>
+      <div class="opex-card" id="opexCompareCard"></div>
+      <div class="opex-card" id="opexDetailCard"></div>
+      <div class="opex-card" id="opexQualityCard"></div>
+    </div>
+  </div>
 </div>
 
 <!-- LINKED VOYAGES MODAL -->
@@ -4002,7 +4046,10 @@ function calcPtxForVoyage(){
       const entry = PTX_AVG[vesselCode][portCode];
       amount = entry.avg;
       source = 'direct';
-      detail = 'n=' + entry.n + (entry.source === 'fallback_all' ? ' (all periods)' : ' (recent 12mo)');
+      detail = 'n=' + (entry.nKept != null ? entry.nKept : entry.n) + '/' + entry.n +
+        (entry.nExcluded ? ' (excluded ' + entry.nExcluded + ' outliers)' : '') +
+        (entry.source === 'fallback_all' ? ' (all periods)' : ' (recent 12mo)') +
+        (entry.low_confidence ? ' · low_confidence' : '');
       if(entry.terminals && entry.terminals.length > 1){
         detail += ', terminals: ' + entry.terminals.join(', ');
       }
@@ -9338,10 +9385,11 @@ function switchAppTab(tab){
     else _tabs[_t].classList.remove('active');
   }
   document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active','block'));
-  var tabId = tab==='simulator'?'tabSimulator':tab==='portcharges'?'tabPortCharges':tab==='dailymovement'?'tabDailyMovement':tab==='oilreport'?'tabOilReport':'tabSimulator';
+  var tabId = tab==='simulator'?'tabSimulator':tab==='portcharges'?'tabPortCharges':tab==='dailymovement'?'tabDailyMovement':tab==='oilreport'?'tabOilReport':tab==='opex'?'tabOpex':'tabSimulator';
   const el = document.getElementById(tabId);
-  if(tab==='portcharges'||tab==='dailymovement'||tab==='oilreport'){ el.classList.add('active'); }
+  if(tab==='portcharges'||tab==='dailymovement'||tab==='oilreport'||tab==='opex'){ el.classList.add('active'); }
   else { el.classList.add('active','block'); }
+  if(tab==='opex' && typeof opexEnsureInit==='function'){ opexEnsureInit(); }
   // 2026-11-24: 不再在每次切 tab 时重置 iframe src。
   // 旧逻辑给 src 加 ?_t=Date.now() 会整页重载 6.8MB 的 Fuel Report,
   // 导致每次切回来都要重新解密/输密码, 且滚动位置与筛选条件全部丢失。
@@ -12644,6 +12692,719 @@ function handleImportExcel(input){
 </script>
 
 
+<style>
+.opex-card { background:#fff; border:1px solid #dce3ec; border-radius:8px; padding:10px 12px; margin-bottom:10px; }
+.opex-title { font-weight:700; color:#1a3a5c; font-size:12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; }
+.opex-seg { display:inline-flex; border:1px solid #cbd5e1; border-radius:5px; overflow:hidden; }
+.opex-seg-btn { border:none; background:#fff; color:#475569; padding:4px 10px; cursor:pointer; font-size:11px; font-weight:600; }
+.opex-seg-btn.active { background:#1a73e8; color:#fff; }
+.opex-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 7px; border:1px solid #cbd5e1; border-radius:5px; background:#f8fafc; margin:3px 4px 3px 0; font-size:11px; }
+.opex-chip .opex-idx { color:#94a3b8; font-weight:700; }
+.opex-chip .opex-code { font-weight:700; color:#1a3a5c; }
+.opex-chip .opex-term { color:#64748b; font-family:monospace; font-size:10px; }
+.opex-chip .opex-x { cursor:pointer; color:#dc2626; font-weight:700; padding:0 2px; }
+.opex-chip .opex-mv { cursor:pointer; color:#64748b; padding:0 2px; }
+.opex-kpi { background:#fff; border:1px solid #dce3ec; border-radius:8px; padding:10px 12px; }
+.opex-kpi .lbl { font-size:10px; color:#64748b; font-weight:600; letter-spacing:.3px; text-transform:uppercase; }
+.opex-kpi .val { font-size:19px; font-weight:700; color:#1a3a5c; margin-top:3px; font-variant-numeric:tabular-nums; }
+.opex-kpi .sub { font-size:10px; color:#94a3b8; margin-top:3px; }
+.opex-tbl { width:100%; border-collapse:collapse; font-size:11px; }
+.opex-tbl th { background:#eef2f7; color:#334155; font-weight:700; text-align:left; padding:6px 7px; border-bottom:1px solid #dce3ec; white-space:nowrap; }
+.opex-tbl td { padding:5px 7px; border-bottom:1px solid #eef2f7; vertical-align:middle; }
+.opex-tbl tr:hover td { background:#f8fafc; }
+.opex-tbl tr.opex-base td { background:#eff6ff; }
+.opex-num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.opex-src { display:inline-block; font-size:9px; padding:1px 4px; border-radius:3px; background:#eef2f7; color:#64748b; white-space:nowrap; }
+.opex-src.direct { background:#dcfce7; color:#166534; }
+.opex-src.similar { background:#ffedd5; color:#9a3412; }
+.opex-src.warn { background:#fee2e2; color:#991b1b; }
+.opex-inp { width:52px; padding:2px 4px; border:1px solid #cbd5e1; border-radius:3px; font-size:11px; text-align:right; }
+.opex-checklist { max-height:220px; overflow:auto; display:grid; grid-template-columns:1fr 1fr; gap:2px 6px; font-size:11px; }
+.opex-checklist label { display:flex; align-items:center; gap:4px; cursor:pointer; padding:2px 3px; border-radius:3px; }
+.opex-checklist label:hover { background:#f1f5f9; }
+.opex-note { font-size:10px; color:#64748b; line-height:1.5; }
+.opex-btn { padding:4px 8px; border:1px solid #cbd5e1; background:#fff; border-radius:4px; cursor:pointer; font-size:11px; }
+.opex-btn:hover { background:#f1f5f9; }
+.opex-addbar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:6px; }
+.opex-addbar select, .opex-addbar input { padding:3px 5px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px; }
+</style>
+
+<script>
+// ==================== OPEX SCENARIO COMPARISON ====================
+// 2026-12-31: 5th/6th tab. Uses the same distance engine, vessel fuel curve,
+// PTX data and Best Model capacity as Simulator; no separate data source.
+let OPEX_PROFORMA = null;      // shipping_data/allegro_proforma_lanes.json
+let SPEED_PROFILE = null;      // shipping_data/actual_speed_profile.json
+let PORT_STAY_PROFILE = null;  // shipping_data/port_stay_profile.json
+let OPEX_INIT = false;
+let OPEX_INIT_PROMISE = null;
+
+const OPEX_STATE = {
+  mode: 'multiVessel',
+  lane: 'ST3',
+  vessel: '',
+  speed: null,
+  speedManual: false,
+  vesselsSelected: {},   // code -> true
+  lanesSelected: {},     // lane code -> true
+  rotation: [],          // editable baseline port list [{code, terminal, terminalName}]
+  variants: [],          // saved rotation variants (editRotation mode)
+  scenarios: [],         // computed scenario results
+  portOverrides: {}      // 'PORT|TERM' -> {waitHrs, stayHrs}
+};
+const OPEX_MAIN_LANES = ['ST3','AEM','REX','AM1','RES','ST1','NP2','CST','IMR'];
+
+async function opexLoadJson(path){
+  const urls = [
+    path + '?t=' + Date.now(),
+    '/data/' + path + '?t=' + Date.now(),
+    CSV_GITHUB + '/' + path + '?t=' + Date.now(),
+    'https://raw.githubusercontent.com/LeahLiuL/Schedule-Simulation/main/' + path + '?t=' + Date.now()
+  ];
+  for(const u of urls){
+    try {
+      const r = await fetch(u, { cache:'no-store' });
+      if(r.ok) return await r.json();
+    } catch(e){}
+  }
+  return null;
+}
+
+function opexEnsureInit(){
+  if(OPEX_INIT) return;
+  if(OPEX_INIT_PROMISE) return OPEX_INIT_PROMISE;
+  OPEX_INIT_PROMISE = (async () => {
+    // Wait for main data load (CSV + maps)
+    for(let i=0;i<60 && !VESSELS_DATA.length;i++) await new Promise(r=>setTimeout(r,100));
+    await Promise.all([
+      opexLoadJson('shipping_data/allegro_proforma_lanes.json').then(j => OPEX_PROFORMA = j),
+      opexLoadJson('shipping_data/actual_speed_profile.json').then(j => SPEED_PROFILE = j),
+      opexLoadJson('shipping_data/port_stay_profile.json').then(j => PORT_STAY_PROFILE = j)
+    ]);
+    // Wait for particular / bestmodel / PTX (fire-and-forget in loadAllData)
+    for(let i=0;i<40 && !Object.keys(PTX_AVG).length;i++) await new Promise(r=>setTimeout(r,100));
+
+    const withFuel = getUniqueVessels().filter(v =>
+      VESSELS_DATA.some(t => t.code===v.code && (t.lsfo>0 || t.mgo>0 || t.hsfo>0))
+    );
+    OPEX_STATE.vessel = withFuel.length ? withFuel[0].code : (getUniqueVessels()[0]||{}).code || '';
+    // Default selection: vessels with hire > 0, capped to 8 for readability
+    const hireShips = withFuel.filter(v => VESSELS_DATA.some(t => t.code===v.code && t.hire>0)).map(v=>v.code);
+    (hireShips.length ? hireShips.slice(0,8) : withFuel.slice(0,6).map(v=>v.code))
+      .forEach(c => OPEX_STATE.vesselsSelected[c] = true);
+    OPEX_MAIN_LANES.forEach(l => OPEX_STATE.lanesSelected[l] = true);
+
+    opexFillDropdowns();
+    OPEX_STATE.rotation = opexLanePorts(OPEX_STATE.lane);
+    opexSyncSpeedToVessel(OPEX_STATE.vessel);
+    OPEX_INIT = true;
+    opexBuildScenarios();
+  })();
+  return OPEX_INIT_PROMISE;
+}
+
+function opexFillDropdowns(){
+  const laneSel = document.getElementById('opexLaneSel');
+  const lanes = (OPEX_PROFORMA && OPEX_PROFORMA.lanes) ? OPEX_PROFORMA.lanes : [];
+  laneSel.innerHTML = lanes.map(l =>
+    '<option value="' + l.code + '"' + (l.code===OPEX_STATE.lane?' selected':'') + '>' +
+    l.code + (l.name ? ' – ' + l.name : '') + (l.ports && l.ports.length ? ' (' + l.ports.length + ')' : '') + '</option>'
+  ).join('');
+  if(!lanes.some(l=>l.code===OPEX_STATE.lane) && lanes.length) OPEX_STATE.lane = lanes[0].code;
+
+  const vSel = document.getElementById('opexVesselSel');
+  const ships = getUniqueVessels().filter(v =>
+    VESSELS_DATA.some(t => t.code===v.code && (t.lsfo>0 || t.mgo>0 || t.hsfo>0))
+  );
+  vSel.innerHTML = ships.map(v =>
+    '<option value="' + v.code + '"' + (v.code===OPEX_STATE.vessel?' selected':'') + '>' +
+    v.code + ' – ' + v.name + '</option>'
+  ).join('');
+}
+
+function opexLanePorts(laneCode){
+  const lane = OPEX_PROFORMA && OPEX_PROFORMA.lanes
+    ? OPEX_PROFORMA.lanes.find(l => l.code === laneCode) : null;
+  if(lane && lane.ports && lane.ports.length){
+    return lane.ports.map(p => ({
+      code: p.port,
+      terminal: p.terminal || '',
+      terminalName: p.terminalName || '',
+      dir: p.dir || ''
+    }));
+  }
+  const legacy = (LANES_DATA || []).find(l => (l.code||l.lane) === laneCode);
+  if(legacy && legacy.ports && legacy.ports.length){
+    return legacy.ports.map(p => ({
+      code: typeof p === 'string' ? p.slice(0,5) : (p.code||p.port||''),
+      terminal: typeof p === 'string' ? p : (p.terminal||''),
+      terminalName: ''
+    }));
+  }
+  return [];
+}
+
+function opexSpeedInfo(code){
+  const tiers = VESSELS_DATA.filter(v => v.code === code);
+  const spArr = tiers.map(v => v.speed).filter(s => s > 0);
+  const tcdMin = spArr.length ? Math.min(...spArr) : 0;
+  const tcdMax = spArr.length ? Math.max(...spArr) : 0;
+  let prof = SPEED_PROFILE && SPEED_PROFILE.vessels && SPEED_PROFILE.vessels[code];
+  let source = 'Daily Movement actual';
+  let usedCode = code;
+  if(!prof || (prof.n || 0) < 5){
+    const sims = buildSimilarShipList(getVesselGrt(code), getVesselNrt(code), getVesselTeu(code));
+    const hit = sims.find(s => SPEED_PROFILE && SPEED_PROFILE.vessels &&
+      SPEED_PROFILE.vessels[s.shipCode] && SPEED_PROFILE.vessels[s.shipCode].n >= 5);
+    if(hit){
+      prof = SPEED_PROFILE.vessels[hit.shipCode];
+      source = 'Similar ' + hit.shipCode + ' (' + hit.similarity.toFixed(2) + ')';
+      usedCode = hit.shipCode;
+    } else {
+      prof = SPEED_PROFILE ? SPEED_PROFILE.fallback : {p10:9.8, p50:13.1, p90:16.0, n:0};
+      source = 'Fleet fallback';
+      usedCode = '';
+    }
+  }
+  const p10 = prof.p10 || 9.8, p90 = prof.p90 || 16.0;
+  const maxSpeed = Math.min(p90, tcdMax || p90);
+  const minSpeed = Math.min(Math.max(p10, 8), maxSpeed);
+  const defaultSpeed = Math.max(minSpeed, maxSpeed);
+  return { min:minSpeed, max:maxSpeed, default:defaultSpeed, p10, p50:prof.p50, p90,
+           tcdMin, tcdMax, n:prof.n||0, source, usedCode };
+}
+
+function opexSyncSpeedToVessel(code){
+  const info = opexSpeedInfo(code);
+  OPEX_STATE.speed = info.default;
+  OPEX_STATE.speedManual = false;
+  const inp = document.getElementById('opexSpeed');
+  if(inp) inp.value = info.default.toFixed(1);
+  opexRenderSpeedMeta(code, info);
+}
+
+function opexRenderSpeedMeta(code, info){
+  const el = document.getElementById('opexSpeedMeta');
+  if(!el) return;
+  const mode = OPEX_STATE.speedManual ? ' · Manual' : '';
+  el.innerHTML = 'Actual ' + info.p10.toFixed(1) + '–' + info.p90.toFixed(1) + ' kn (n=' + info.n + ')' +
+    ' · TCD ' + info.tcdMin.toFixed(1) + '–' + info.tcdMax.toFixed(1) + ' kn' +
+    ' · <span class="opex-src ' + (info.source.indexOf('Fleet')===0?'warn':'') + '">' + info.source + mode + '</span>';
+}
+
+function opexSetMode(mode){
+  OPEX_STATE.mode = mode;
+  document.querySelectorAll('.opex-seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode===mode));
+  opexBuildScenarios();
+}
+function opexOnLaneChange(){
+  OPEX_STATE.lane = document.getElementById('opexLaneSel').value;
+  OPEX_STATE.rotation = opexLanePorts(OPEX_STATE.lane);
+  OPEX_STATE.variants = [];
+  opexBuildScenarios();
+}
+function opexOnVesselChange(){
+  OPEX_STATE.vessel = document.getElementById('opexVesselSel').value;
+  OPEX_STATE.speedManual = false;
+  opexSyncSpeedToVessel(OPEX_STATE.vessel);
+  opexBuildScenarios();
+}
+function opexOnSpeedChange(){
+  OPEX_STATE.speed = parseFloat(document.getElementById('opexSpeed').value) || opexSpeedInfo(OPEX_STATE.vessel).default;
+  OPEX_STATE.speedManual = true;
+  opexRenderSpeedMeta(OPEX_STATE.vessel, opexSpeedInfo(OPEX_STATE.vessel));
+  opexRecalcAll();
+}
+
+function opexDefaultPortTime(code, terminal){
+  const P = PORT_STAY_PROFILE;
+  const term = terminal || '';
+  const candidates = [
+    [code + '|' + term, P ? P.byShipTerminal : {}, 'DM ship+terminal'],
+    [code + '|' + code, P ? P.byShipPort : {}, 'DM ship+port'],
+    [term, P ? P.byTerminal : {}, 'DM terminal'],
+    [code, P ? P.byPort : {}, 'DM port']
+  ];
+  for(const [key, map, src] of candidates){
+    if(key && key.replace(/\|/g,'') && map && map[key]){
+      return { waitHrs: map[key].waitHrs != null ? map[key].waitHrs : 0,
+               stayHrs: map[key].stayHrs != null ? map[key].stayHrs : 24,
+               source: src + ' (n=' + map[key].n + ')' };
+    }
+  }
+  const pc = (PORTS_DATA || []).find(r => r[0] === code);
+  if(pc){
+    return { waitHrs: parseFloat(pc[5]) || 0,
+             stayHrs: parseFloat(pc[4]) || 24,
+             source: parseFloat(pc[4]) ? 'ports.csv' : 'Default 24h' };
+  }
+  return { waitHrs: 0, stayHrs: 24, source: 'Default 24h' };
+}
+
+function opexPortTime(code, terminal){
+  const key = code + '|' + (terminal || '');
+  if(OPEX_STATE.portOverrides[key]) return OPEX_STATE.portOverrides[key];
+  const d = opexDefaultPortTime(code, terminal);
+  return { waitHrs:d.waitHrs, stayHrs:d.stayHrs, source:d.source };
+}
+
+function opexPtxFor(code, portCode, terminal){
+  const shipPtx = PTX_AVG[code] && PTX_AVG[code][portCode];
+  if(shipPtx){
+    return { amount: shipPtx.avg || 0, source:'Direct',
+             detail: 'n=' + (shipPtx.nKept != null ? shipPtx.nKept : shipPtx.n) + '/' + shipPtx.n +
+                     (shipPtx.nExcluded ? ', excluded ' + shipPtx.nExcluded : '') +
+                     (shipPtx.low_confidence ? ', low_conf' : ''),
+             entry: shipPtx };
+  }
+  const sims = buildSimilarShipList(getVesselGrt(code), getVesselNrt(code), getVesselTeu(code));
+  for(const sim of sims){
+    if(sim.similarity < 0.60) break;
+    const e = PTX_AVG[sim.shipCode] && PTX_AVG[sim.shipCode][portCode];
+    if(e){
+      return { amount: e.avg || 0, source:'Similar',
+               detail: sim.shipCode + ' (' + sim.similarity.toFixed(2) + '), n=' + (e.nKept != null ? e.nKept : e.n) + '/' + e.n,
+               entry: e };
+    }
+  }
+  return { amount:0, source:'$0', detail:'no invoice / similar < 0.60', entry:null };
+}
+
+function opexComputeScenario(sc){
+  if(typeof srEnsure === 'function') srEnsure(); // initialise L1/L2/L3 sea-route graph once
+  const tiers = VESSELS_DATA.filter(v => v.code === sc.vesselCode);
+  if(!tiers.length || sc.ports.length < 2) return null;
+  const rates = lookupFuelRates(sc.vesselCode, sc.speed);
+  let psLsfoRate = 0, psMgoRate = 0, hireDaily = 0;
+  tiers.forEach(v => {
+    if((v.ps_lsfo||0) > psLsfoRate) psLsfoRate = v.ps_lsfo || 0;
+    if((v.ps_mgo||0) > psMgoRate) psMgoRate = v.ps_mgo || 0;
+    if((v.hire||0) > hireDaily) hireDaily = v.hire || 0;
+  });
+  const pL = parseFloat(document.getElementById('opexLsfoP').value) || 0;
+  const pM = parseFloat(document.getElementById('opexMgoP').value) || 0;
+  const pH = parseFloat(document.getElementById('opexHsfoP').value) || 0;
+
+  const loop = (sc.ports[0].code === sc.ports[sc.ports.length-1].code);
+  const lastIdx = loop ? sc.ports.length - 1 : sc.ports.length;
+  const rows = [];
+  let fuel = 0, hire = 0, ptx = 0, totalDays = 0, totalDist = 0;
+  let directPtx = 0, similarPtx = 0, zeroPtx = 0;
+
+  for(let i=0;i<lastIdx;i++){
+    const a = sc.ports[i];
+    const b = sc.ports[i+1] || null;
+    const dist = b ? (srDistance(a.code, b.code) || 0) : 0;
+    const runHrs = sc.speed > 0 ? dist / sc.speed : 0;
+    const seaDays = runHrs / 24;
+    const pt = opexPortTime(a.code, a.terminal);
+    const manIn = getPortManIn(a.code) || 0;
+    const waitHrs = +pt.waitHrs || 0;
+    const stayHrs = +pt.stayHrs || 0;
+    const portDays = (manIn + waitHrs + stayHrs) / 24;
+
+    const seaLsfo = seaDays * (rates.lsfo || 0);
+    const seaMgo  = seaDays * (rates.mgo || 0);
+    const seaHsfo = seaDays * (rates.hsfo || 0);
+    const psLsfo  = portDays * psLsfoRate;
+    const psMgo   = portDays * psMgoRate;
+    const fuelCost = (seaLsfo + psLsfo) * pL + (seaMgo + psMgo) * pM + seaHsfo * pH;
+    const hireCost = (seaDays + portDays) * hireDaily;
+    const p = opexPtxFor(sc.vesselCode, a.code, a.terminal);
+    const ptxCost = p.amount;
+    if(p.source==='Direct') directPtx++; else if(p.source==='Similar') similarPtx++; else zeroPtx++;
+
+    rows.push({
+      seq:i+1, code:a.code, terminal:a.terminal, terminalName:a.terminalName,
+      dist, runHrs, manIn, waitHrs, stayHrs, seaDays, portDays,
+      seaLsfo, seaMgo, seaHsfo, psLsfo, psMgo,
+      fuelCost, hireCost, ptxCost, portTotal: fuelCost + hireCost + ptxCost,
+      ptxSource:p.source, ptxDetail:p.detail, timeSource:pt.source,
+      distSource: (SR_EDGES_MAP && SR_EDGES_MAP[distKey(a.code, b && b.code)]) ? 'Manual/Measured' : 'L3 estimate'
+    });
+    fuel += fuelCost; hire += hireCost; ptx += ptxCost;
+    totalDays += seaDays + portDays; totalDist += dist;
+  }
+
+  const bm = (BESTMODEL_DATA || []).find(r =>
+    (r['Vessel Name'] || r.vessel_name || r.name || '').toUpperCase() ===
+    (getVesselName(sc.vesselCode) || '').toUpperCase());
+  return {
+    id:sc.id, label:sc.label, vesselCode:sc.vesselCode, lane:sc.lane, speed:sc.speed,
+    isBaseline:!!sc.isBaseline, ports:sc.ports, rows,
+    fuel, hire, ptx, total: fuel + hire + ptx,
+    totalDays, totalDist, hireDaily, pL, psLsfoRate, psMgoRate,
+    bm: bm || null,
+    ptxCoverage: rows.length ? Math.round(100*(directPtx + similarPtx)/rows.length) : 0,
+    directPtx, similarPtx, zeroPtx
+  };
+}
+
+function opexBuildScenarios(){
+  if(!OPEX_INIT) return;
+  opexRenderSelection();
+  const defs = [];
+  const lane = OPEX_STATE.lane;
+  const vessel = OPEX_STATE.vessel;
+  const speed = OPEX_STATE.speed || opexSpeedInfo(vessel).default;
+  const rotation = OPEX_STATE.rotation.length >= 2 ? OPEX_STATE.rotation : opexLanePorts(lane);
+
+  if(OPEX_STATE.mode === 'multiVessel'){
+    const ships = Object.keys(OPEX_STATE.vesselsSelected).filter(c => OPEX_STATE.vesselsSelected[c] && VESSELS_DATA.some(v=>v.code===c));
+    defs.push({ id:'BASE', label:'BASE · ' + vessel, vesselCode:vessel, speed, lane, ports:rotation, isBaseline:true });
+    ships.forEach(c => {
+      if(c === vessel) return;
+      const si = opexSpeedInfo(c);
+      const sp = OPEX_STATE.speedManual ? Math.min(Math.max(speed, si.min), si.max) : si.default;
+      defs.push({ id:c, label:c + ' – ' + getVesselName(c), vesselCode:c, speed:sp, lane, ports:rotation, isBaseline:false });
+    });
+  } else if(OPEX_STATE.mode === 'multiRoute'){
+    const lanes = Object.keys(OPEX_STATE.lanesSelected).filter(c => OPEX_STATE.lanesSelected[c] && opexLanePorts(c).length >= 2);
+    defs.push({ id:'BASE', label:'BASE · ' + lane, vesselCode:vessel, speed, lane, ports:rotation, isBaseline:true });
+    lanes.forEach(l => {
+      if(l === lane) return;
+      defs.push({ id:l, label:l, vesselCode:vessel, speed, lane:l, ports:opexLanePorts(l), isBaseline:false });
+    });
+  } else {
+    defs.push({ id:'BASE', label:'BASE · ' + lane, vesselCode:vessel, speed, lane, ports:rotation, isBaseline:true });
+    OPEX_STATE.variants.forEach((v, idx) => defs.push({
+      id:'VAR' + idx, label:v.label || ('Variant ' + (idx+1)), vesselCode:vessel,
+      speed, lane, ports:v.ports, isBaseline:false
+    }));
+  }
+
+  OPEX_STATE.scenarios = defs.map(opexComputeScenario).filter(Boolean);
+  if(OPEX_STATE.scenarios.length){
+    const base = OPEX_STATE.scenarios.find(s=>s.isBaseline) || OPEX_STATE.scenarios[0];
+    OPEX_STATE.scenarios.forEach(s => { s.delta = base ? s.total - base.total : 0; });
+  }
+  opexRenderAll();
+}
+
+function opexRecalcAll(){
+  if(!OPEX_INIT) return;
+  OPEX_STATE.scenarios.forEach(sc => {
+    const fresh = opexComputeScenario(sc);
+    if(fresh){
+      Object.assign(sc, fresh);
+      const base = OPEX_STATE.scenarios.find(s=>s.isBaseline);
+      sc.delta = base ? sc.total - base.total : 0;
+    }
+  });
+  opexRenderAll();
+}
+
+function opexRenderSpeedMetaSelected(){
+  opexRenderSpeedMeta(OPEX_STATE.vessel, opexSpeedInfo(OPEX_STATE.vessel));
+}
+
+function opexRenderAll(){
+  opexRenderSpeedMetaSelected();
+  opexRenderRoute();
+  opexRenderVesselParams();
+  opexRenderSummary();
+  opexRenderCompare();
+  opexRenderDetail();
+  opexRenderQuality();
+}
+
+function opexRenderSelection(){
+  const box = document.getElementById('opexSelectionCard');
+  let html = '<div class="opex-title"><span>' +
+    (OPEX_STATE.mode === 'multiVessel' ? 'Fleet selection' : OPEX_STATE.mode === 'multiRoute' ? 'Lane selection' : 'Edit rotation') +
+    '</span><span class="opex-note">' + (OPEX_STATE.mode==='multiVessel'?'multi-vessel':'') + '</span></div>';
+  if(OPEX_STATE.mode === 'multiVessel'){
+    const ships = getUniqueVessels().filter(v => VESSELS_DATA.some(t => t.code===v.code && (t.lsfo>0||t.mgo>0||t.hsfo>0)));
+    html += '<div class="opex-checklist">' + ships.map(v =>
+      '<label><input type="checkbox" ' + (OPEX_STATE.vesselsSelected[v.code]?'checked':'') +
+      ' onchange="opexToggleSel(\'v\',\'' + v.code + '\',this.checked)"/> <span style="font-weight:600;color:#1a3a5c;">' +
+      v.code + '</span> <span style="color:#64748b;">' + v.name + '</span></label>').join('') + '</div>';
+    html += '<div class="opex-note" style="margin-top:6px;">Each vessel uses its own TCD/Actual fuel curve, actual-speed range and PTX; ' +
+      'vessels without hire show N/A in Hire.</div>';
+  } else if(OPEX_STATE.mode === 'multiRoute'){
+    const lanes = (OPEX_PROFORMA && OPEX_PROFORMA.lanes ? OPEX_PROFORMA.lanes : [])
+      .filter(l => l.ports && l.ports.length >= 2);
+    html += '<div class="opex-checklist">' + lanes.map(l =>
+      '<label><input type="checkbox" ' + (OPEX_STATE.lanesSelected[l.code]?'checked':'') +
+      ' onchange="opexToggleSel(\'l\',\'' + l.code + '\',this.checked)"/> <span style="font-weight:600;color:#1a3a5c;">' +
+      l.code + '</span> <span style="color:#64748b;">' + (l.name||'') + ' (' + l.ports.length + ')</span></label>').join('') + '</div>';
+  } else {
+    html += '<div class="opex-note">Add / remove / reorder ports in the Route panel, adjust Wait & Port Stay in the per-port table, ' +
+      'then click <strong>Save as variant</strong> to compare against baseline.</div>' +
+      '<div class="opex-addbar" style="margin-top:8px;">' +
+      '<button class="opex-btn" onclick="opexSaveVariant()">＋ Save as variant</button>' +
+      '<button class="opex-btn" onclick="opexClearVariants()">Reset</button></div>' +
+      '<div class="opex-note" style="margin-top:6px;">Saved variants: ' + OPEX_STATE.variants.length + '</div>';
+  }
+  box.innerHTML = html;
+}
+
+function opexToggleSel(kind, code, checked){
+  if(kind==='v') OPEX_STATE.vesselsSelected[code] = checked;
+  else OPEX_STATE.lanesSelected[code] = checked;
+  opexBuildScenarios();
+}
+
+function opexBestModelFields(code){
+  const name = (getVesselName(code) || '').toUpperCase();
+  const rows = (BESTMODEL_DATA || []).filter(r => (r['Vessel Name']||r.vessel_name||r.name||'').toUpperCase() === name);
+  const r = rows[0] || {};
+  return {
+    maxTeu: r['Max TEU'] || '',
+    maxTeu2: r['Max TEU (2)'] || '',
+    bsa: r['Suggested BSA'] || '',
+    bsaMonsoon: r['Suggested BSA (Monsoon)'] || '',
+    lane: r['Lane'] || '',
+    remark: r['Remark'] || '',
+    found: !!rows.length
+  };
+}
+
+function opexRenderVesselParams(){
+  const box = document.getElementById('opexVesselParamsCard');
+  const code = OPEX_STATE.vessel;
+  const bm = opexBestModelFields(code);
+  const si = opexSpeedInfo(code);
+  box.innerHTML = '<div class="opex-title"><span>📌 ' + code + ' · ' + getVesselName(code) +
+    '</span><span class="opex-src">Best Model Report 2026</span></div>' +
+    '<table class="opex-tbl"><tbody>' +
+    '<tr><td>Max TEU</td><td class="opex-num"><strong>' + (bm.maxTeu||'N/A') + '</strong></td><td class="opex-note">Best Model</td></tr>' +
+    '<tr><td>Max TEU (2)</td><td class="opex-num"><strong>' + (bm.maxTeu2||'N/A') + '</strong></td><td class="opex-note">Best Model</td></tr>' +
+    '<tr><td>Suggested BSA</td><td class="opex-num"><strong style="color:#1a73e8;">' + (bm.bsa||'N/A') + '</strong></td><td class="opex-note">Best Model</td></tr>' +
+    '<tr><td>Suggested BSA (Monsoon)</td><td class="opex-num"><strong>' + (bm.bsaMonsoon||'N/A') + '</strong></td><td class="opex-note">Best Model</td></tr>' +
+    '<tr><td>Hire (USD/day)</td><td class="opex-num">' + (opexComputeScenario({id:'x',label:'x',vesselCode:code,speed:si.default,ports:OPEX_STATE.rotation.length>=2?OPEX_STATE.rotation:opexLanePorts(OPEX_STATE.lane)})?.hireDaily || 'N/A') + '</td><td class="opex-note">vessels.csv / Data Manager</td></tr>' +
+    '<tr><td>Actual speed</td><td class="opex-num">' + si.p10.toFixed(1) + '–' + si.p90.toFixed(1) + ' kn</td><td class="opex-note">' + si.source + '</td></tr>' +
+    '<tr><td>TCD speed</td><td class="opex-num">' + si.tcdMin.toFixed(1) + '–' + si.tcdMax.toFixed(1) + ' kn</td><td class="opex-note">vessels.csv</td></tr>' +
+    '</tbody></table>' +
+    (bm.found ? '' : '<div class="opex-note" style="margin-top:5px;color:#b45309;">No Best Model row for this vessel name.</div>');
+}
+
+function opexRenderRoute(){
+  const box = document.getElementById('opexRouteCard');
+  const ports = OPEX_STATE.rotation;
+  const chips = ports.map((p,i) =>
+    '<span class="opex-chip">' +
+    '<span class="opex-idx">' + (i+1) + '</span>' +
+    '<span class="opex-code">' + p.code + '</span>' +
+    (p.terminal ? '<span class="opex-term">' + p.terminal + '</span>' : '') +
+    (p.terminalName ? '<span style="color:#94a3b8;font-size:10px;">' + p.terminalName + '</span>' : '') +
+    (OPEX_STATE.mode==='editRotation' ?
+      '<span class="opex-mv" title="Move left" onclick="opexMovePort(' + i + ',-1)">◀</span>' +
+      '<span class="opex-mv" title="Move right" onclick="opexMovePort(' + i + ',1)">▶</span>' +
+      '<span class="opex-x" title="Remove" onclick="opexRemovePort(' + i + ')">×</span>' : '') +
+    '</span>').join('');
+  const portOpts = (PORTS_DATA || []).map(r =>
+    '<option value="' + r[0] + '">' + r[0] + ' – ' + r[1] + '</option>').join('');
+  box.innerHTML = '<div class="opex-title"><span>🗺 Fixed Rotation · ' + OPEX_STATE.lane +
+    (OPEX_PROFORMA && OPEX_PROFORMA.lanes ? ' <span class="opex-src direct">Allegro Proforma Standard=Y & Settled=Y</span>' : '') +
+    '</span><span class="opex-note">' + ports.length + ' port calls</span></div>' +
+    '<div>' + (chips || '<span class="opex-note">No proforma rotation for this lane.</span>') + '</div>' +
+    (OPEX_STATE.mode==='editRotation' ?
+      '<div class="opex-addbar"><select id="opexAddPortSel">' + portOpts + '</select>' +
+      '<input id="opexAddTerm" placeholder="Terminal code (opt.)" style="width:140px;"/>' +
+      '<button class="opex-btn" onclick="opexAddPort()">＋ Add port</button>' +
+      '<button class="opex-btn" onclick="opexResetRotation()">↺ Restore lane</button></div>' : '');
+}
+
+function opexMovePort(i, dir){
+  const j = i + dir;
+  if(j < 0 || j >= OPEX_STATE.rotation.length) return;
+  const a = OPEX_STATE.rotation;
+  [a[i], a[j]] = [a[j], a[i]];
+  opexBuildScenarios();
+}
+function opexRemovePort(i){
+  OPEX_STATE.rotation.splice(i,1);
+  opexBuildScenarios();
+}
+function opexAddPort(){
+  const code = document.getElementById('opexAddPortSel')?.value;
+  if(!code) return;
+  const term = (document.getElementById('opexAddTerm')?.value || '').trim().toUpperCase();
+  OPEX_STATE.rotation.push({ code, terminal:term, terminalName:'' });
+  opexBuildScenarios();
+}
+function opexResetRotation(){
+  OPEX_STATE.rotation = opexLanePorts(OPEX_STATE.lane);
+  opexBuildScenarios();
+}
+function opexSaveVariant(){
+  const label = prompt('Variant name (e.g. + CNSHA / drop TWKEL):', 'Variant ' + (OPEX_STATE.variants.length+1));
+  if(!label) return;
+  OPEX_STATE.variants.push({ label, ports: JSON.parse(JSON.stringify(OPEX_STATE.rotation)) });
+  opexBuildScenarios();
+}
+function opexClearVariants(){
+  OPEX_STATE.variants = [];
+  OPEX_STATE.rotation = opexLanePorts(OPEX_STATE.lane);
+  opexBuildScenarios();
+}
+
+function opexRenderSummary(){
+  const box = document.getElementById('opexSummaryCards');
+  const scs = OPEX_STATE.scenarios;
+  const base = scs.find(s=>s.isBaseline) || scs[0];
+  if(!base){ box.innerHTML = ''; return; }
+  const sum = k => scs.reduce((a,s)=>a + (s[k]||0), 0);
+  const cards = [
+    { lbl:'Total Fuel', val:fmtUSD(sum('fuel')), sub:'LSFO + MGO + HSFO · manual unit price' },
+    { lbl:'Total Hire', val:fmtUSD(sum('hire')), sub:'days × daily hire · ' + (base.hireDaily?'from Data Manager':'hire missing') },
+    { lbl:'Total PTX', val:fmtUSD(sum('ptx')), sub:'cleaned invoices · incl. canal dues' },
+    { lbl:'Base Total OPEX', val:fmtUSD(base.total), sub:'Fuel + Hire + PTX · Δ vs Base = 0' }
+  ];
+  box.innerHTML = cards.map(c =>
+    '<div class="opex-kpi"><div class="lbl">' + c.lbl + '</div><div class="val">' + c.val + '</div><div class="sub">' + c.sub + '</div></div>'
+  ).join('');
+}
+
+function opexRenderCompare(){
+  const box = document.getElementById('opexCompareCard');
+  const scs = OPEX_STATE.scenarios;
+  if(!scs.length){ box.innerHTML = ''; return; }
+  let html = '<div class="opex-title"><span>📈 Scenario Comparison · ' + scs.length + ' scenarios</span>' +
+    '<span class="opex-note">Δ vs Baseline · red = higher cost, green = lower cost</span></div>' +
+    '<div style="overflow:auto;"><table class="opex-tbl"><thead><tr>' +
+    '<th>Scenario</th><th>Lane</th><th class="opex-num">Speed</th><th class="opex-num">Fuel $</th>' +
+    '<th class="opex-num">Hire $</th><th class="opex-num">PTX $</th><th class="opex-num">OPEX $</th>' +
+    '<th class="opex-num">Δ $</th><th class="opex-num">Δ %</th><th class="opex-num">$/day</th>' +
+    '<th class="opex-num">Max TEU</th><th class="opex-num">Suggested BSA</th><th>Source</th>' +
+    '</tr></thead><tbody>';
+  scs.forEach((s,i) => {
+    const bm = opexBestModelFields(s.vesselCode);
+    const pct = s.isBaseline || !s.delta ? '—' : ((s.delta / (OPEX_STATE.scenarios[0]?.total || 1)) * 100).toFixed(1) + '%';
+    const dColor = s.delta > 0 ? '#dc2626' : s.delta < 0 ? '#15803d' : '#64748b';
+    const sign = s.delta > 0 ? '+' : '';
+    const ptxSrc = s.directPtx ? s.directPtx + ' direct' : (s.similarPtx ? s.similarPtx + ' similar' : '');
+    html += '<tr class="' + (s.isBaseline?'opex-base':'') + '" onclick="opexSelectScenario(' + i + ')" style="cursor:pointer;">' +
+      '<td><strong>' + s.label + '</strong></td><td>' + s.lane + '</td>' +
+      '<td class="opex-num">' + s.speed.toFixed(1) + '</td>' +
+      '<td class="opex-num">' + fmtUSD(s.fuel) + '</td>' +
+      '<td class="opex-num">' + (s.hireDaily ? fmtUSD(s.hire) : '<span style="color:#b45309;">N/A</span>') + '</td>' +
+      '<td class="opex-num">' + fmtUSD(s.ptx) + '</td>' +
+      '<td class="opex-num"><strong>' + fmtUSD(s.total) + '</strong></td>' +
+      '<td class="opex-num" style="color:' + dColor + ';">' + (s.isBaseline?'—':sign + fmtUSD(s.delta)) + '</td>' +
+      '<td class="opex-num" style="color:' + dColor + ';">' + pct + '</td>' +
+      '<td class="opex-num">' + (s.totalDays ? fmtUSD(s.total/s.totalDays) : '—') + '</td>' +
+      '<td class="opex-num">' + (bm.maxTeu||'—') + '</td>' +
+      '<td class="opex-num">' + (bm.bsa||'—') + '</td>' +
+      '<td><span class="opex-src">' + s.ptxCoverage + '% PTX</span> ' +
+      (ptxSrc ? '<span class="opex-note">' + ptxSrc + '</span>' : '') + '</td></tr>';
+  });
+  html += '</tbody></table></div>';
+  box.innerHTML = html;
+}
+
+let OPEX_SELECTED_IDX = 0;
+function opexSelectScenario(i){ OPEX_SELECTED_IDX = i; opexRenderDetail(); }
+
+function opexRenderDetail(){
+  const box = document.getElementById('opexDetailCard');
+  const s = OPEX_STATE.scenarios[OPEX_SELECTED_IDX] || OPEX_STATE.scenarios[0];
+  if(!s){ box.innerHTML = ''; return; }
+  let html = '<div class="opex-title"><span>📍 Per-port Detail · ' + s.label +
+    ' <span class="opex-src">distance: Data Manager / srDistance</span></span>' +
+    '<span class="opex-note">Edit Wait / Port Stay → all scenarios recalculate</span></div>' +
+    '<div style="overflow:auto;"><table class="opex-tbl"><thead><tr>' +
+    '<th>#</th><th>Port</th><th>Terminal</th><th class="opex-num">Dist (nm)</th><th class="opex-num">Run (h)</th>' +
+    '<th class="opex-num">ManIn (h)</th><th>Wait (h)</th><th>Port Stay (h)</th>' +
+    '<th class="opex-num">Fuel $</th><th class="opex-num">Hire $</th><th class="opex-num">PTX $</th>' +
+    '<th class="opex-num">Port Total $</th><th>PTX Source</th><th>Time Source</th>' +
+    '</tr></thead><tbody>';
+  s.rows.forEach(r => {
+    const key = r.code + '|' + (r.terminal||'');
+    const overridden = !!OPEX_STATE.portOverrides[key];
+    html += '<tr>' +
+      '<td>' + r.seq + '</td>' +
+      '<td><strong>' + r.code + '</strong></td>' +
+      '<td style="font-family:monospace;font-size:10px;">' + (r.terminal||'—') +
+      (r.terminalName ? '<div style="color:#94a3b8;font-size:9px;">' + r.terminalName + '</div>' : '') + '</td>' +
+      '<td class="opex-num">' + Math.round(r.dist) + '<div class="opex-note">' + r.distSource + '</div></td>' +
+      '<td class="opex-num">' + r.runHrs.toFixed(1) + '</td>' +
+      '<td class="opex-num">' + r.manIn.toFixed(1) + '</td>' +
+      '<td><input class="opex-inp" type="number" min="0" step="0.5" value="' + r.waitHrs +
+        '" onchange="opexEditPortTime(\'' + key + '\',\'waitHrs\',this.value)"/></td>' +
+      '<td><input class="opex-inp" type="number" min="0" step="0.5" value="' + r.stayHrs +
+        '" onchange="opexEditPortTime(\'' + key + '\',\'stayHrs\',this.value)"/></td>' +
+      '<td class="opex-num">' + fmtUSD(r.fuelCost) + '</td>' +
+      '<td class="opex-num">' + (s.hireDaily ? fmtUSD(r.hireCost) : 'N/A') + '</td>' +
+      '<td class="opex-num">' + fmtUSD(r.ptxCost) + '</td>' +
+      '<td class="opex-num"><strong>' + fmtUSD(r.portTotal) + '</strong></td>' +
+      '<td><span class="opex-src ' + (r.ptxSource==='Direct'?'direct':r.ptxSource==='Similar'?'similar':'') + '">' +
+        r.ptxSource + '</span><div class="opex-note">' + r.ptxDetail + '</div></td>' +
+      '<td><span class="opex-src ' + (overridden?'warn':'') + '">' + (overridden?'Manual':r.timeSource) + '</span></td>' +
+      '</tr>';
+  });
+  html += '</tbody></table></div>';
+  box.innerHTML = html;
+}
+
+function opexEditPortTime(key, field, val){
+  const parts = key.split('|');
+  const cur = OPEX_STATE.portOverrides[key] || opexDefaultPortTime(parts[0], parts[1]);
+  const num = Math.max(0, parseFloat(val) || 0);
+  OPEX_STATE.portOverrides[key] = {
+    waitHrs: field==='waitHrs' ? num : (+cur.waitHrs||0),
+    stayHrs: field==='stayHrs' ? num : (+cur.stayHrs||0),
+    source: 'Manual'
+  };
+  opexRecalcAll();
+}
+
+function opexRenderQuality(){
+  const box = document.getElementById('opexQualityCard');
+  const sc = OPEX_STATE.scenarios[OPEX_SELECTED_IDX] || OPEX_STATE.scenarios[0];
+  const sp = SPEED_PROFILE ? SPEED_PROFILE.stats : {};
+  const stp = PORT_STAY_PROFILE ? PORT_STAY_PROFILE.stats : {};
+  const missingHire = OPEX_STATE.scenarios.filter(s => !s.hireDaily).map(s => s.vesselCode);
+  box.innerHTML = '<div class="opex-title"><span>⚠ Data Quality & Sources</span></div>' +
+    '<div class="opex-note" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;">' +
+    '<div><strong>Rotation</strong>: Allegro Proforma Standard=Y & Settled=Y (' +
+      (OPEX_PROFORMA && OPEX_PROFORMA.lanes ? OPEX_PROFORMA.lanes.length : 0) + ' lanes)</div>' +
+    '<div><strong>Terminal name</strong>: Port Charges invoice master (85 codes)</div>' +
+    '<div><strong>Distance</strong>: Data Manager distances.csv + srDistance (L1 manual → L2 measured → L3 est. 3–5%)</div>' +
+    '<div><strong>Speed</strong>: Daily Movement actual, cleaned ' + (sp.raw||0) + ' → ' + (sp.afterMad||0) +
+      ' legs (physical 8–20 kn, leg ≥100 nm, MAD k=2.5); default = min(actual P90, TCD max)</div>' +
+    '<div><strong>Wait / Stay</strong>: Daily Movement last 2 months (' + (stp.rows||0) + ' rows, ' +
+      (stp.terminals||0) + ' terminals), median, rows editable</div>' +
+    '<div><strong>PTX</strong>: cleaned invoice avg (terminal ≥3 else port pool; floor max(200, med×0.35), ' +
+      'ceil min(med×2.5, P90×1.5), MAD k=2.5; median kept), then Similar ≥0.60 → $0</div>' +
+    '<div><strong>TEU / BSA</strong>: CUL Vessel Best Model Report 2026</div>' +
+    '<div><strong>Hire</strong>: vessels.csv / Data Manager' +
+      (missingHire.length ? ' · <span style="color:#b45309;">Missing hire: ' + missingHire.slice(0,8).join(', ') +
+        (missingHire.length>8?' +'+(missingHire.length-8):'') + ' → Hire shows N/A</span>' : ' · complete') + '</div>' +
+    '</div>';
+}
+
+function opexExportCsv(){
+  const scs = OPEX_STATE.scenarios;
+  if(!scs.length) return;
+  const q = v => '"' + String(v==null?'':v).replace(/"/g,'""') + '"';
+  const lines = [];
+  lines.push(['OPEX Scenario Comparison', OPEX_STATE.mode, 'Lane=' + OPEX_STATE.lane,
+    'Vessel=' + OPEX_STATE.vessel, 'Speed=' + OPEX_STATE.speed].map(q).join(','));
+  lines.push(['Scenario','Lane','Vessel','Speed(kn)','Fuel($)','Hire($)','PTX($)','OPEX($)','Delta($)','Days','Dist(nm)',
+    'MaxTEU','SuggestedBSA','PTXCoverage%'].map(q).join(','));
+  scs.forEach(s => {
+    const bm = opexBestModelFields(s.vesselCode);
+    lines.push([s.label,s.lane,s.vesselCode,s.speed,s.fuel.toFixed(2),s.hireDaily?s.hire.toFixed(2):'N/A',
+      s.ptx.toFixed(2),s.total.toFixed(2),s.delta.toFixed(2),s.totalDays.toFixed(2),s.totalDist.toFixed(0),
+      bm.maxTeu,bm.bsa,s.ptxCoverage].map(q).join(','));
+  });
+  lines.push('');
+  lines.push(['Per-port Detail', (OPEX_STATE.scenarios[OPEX_SELECTED_IDX]||scs[0]).label].map(q).join(','));
+  lines.push(['#','Port','Terminal','TerminalName','Dist(nm)','Run(h)','ManIn(h)','Wait(h)','Stay(h)',
+    'Fuel($)','Hire($)','PTX($)','PortTotal($)','PTXSource','PTXDetail','TimeSource'].map(q).join(','));
+  const s = OPEX_STATE.scenarios[OPEX_SELECTED_IDX] || scs[0];
+  s.rows.forEach(r => lines.push([r.seq,r.code,r.terminal,r.terminalName,r.dist.toFixed(0),r.runHrs.toFixed(1),
+    r.manIn.toFixed(1),r.waitHrs,r.stayHrs,r.fuelCost.toFixed(2),s.hireDaily?r.hireCost.toFixed(2):'N/A',
+    r.ptxCost.toFixed(2),r.portTotal.toFixed(2),r.ptxSource,r.ptxDetail,r.timeSource].map(q).join(',')));
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'OPEX_' + OPEX_STATE.lane + '_' + new Date().toISOString().slice(0,10) + '.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+</script>
   <!-- VESSEL INFO MODAL -->
   <div class="vi-overlay" id="viOverlay" onclick="closeVesselInfo(event)">
     <div class="vi-modal" id="viModal" onclick="event.stopPropagation()">
