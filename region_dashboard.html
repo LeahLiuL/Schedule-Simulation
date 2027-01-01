@@ -796,8 +796,8 @@ function loadJson(url){
   return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
 }
 Promise.all([
-  loadJson('region_dashboard_data.json?v=202612311530'),
-  loadJson('bunker_data.json?v=202612311530')
+  loadJson('region_dashboard_data.json?v=202701011530'),
+  loadJson('bunker_data.json?v=202701011530')
 ]).then(([d,b])=>{DATA=d;BUNKER=b;init();})
   .catch(e=>{$('#loading').textContent='Could not load data: '+e.message;});
 </script>
